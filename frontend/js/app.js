@@ -1,6 +1,6 @@
 const API_URL = 'http://localhost:3000/api';
 
-//INICIALIZAÇÃO E CONTROLE DE SESSÃO (TOKEN)
+// INICIALIZAÇÃO E CONTROLE DE SESSÃO (TOKEN)
 document.addEventListener('DOMContentLoaded', () => {
     // Define o mês e ano atuais no filtro do relatório
     const hoje = new Date();
@@ -25,69 +25,153 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // 2. LOGIN E LOGOUT
-// ============================================================================
-document.getElementById('form-login').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const matricula = document.getElementById('login-matricula').value;
-    const senha = document.getElementById('login-senha').value;
-    const erroEl = document.getElementById('login-erro');
-    erroEl.textContent = '';
+    function alternarTelaAcesso(tela){
+        const boxLogin = document.getElementById('box-login');
+        const boxTrocar = document.getElementById('box-trocar-senha');
+        document.getElementById('login-erro').classList.add('oculto');
+        document.getElementById('troca-feedback').classList.add('oculto');
 
-    try {
-        const resposta = await fetch(`${API_URL}/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ matricula, senha })
-        });
+        if(tela === 'trocar'){
+            boxLogin.classList.add('oculto');
+            boxTrocar.classList.remove('oculto');
+        } else {
+            boxTrocar.classList.add('oculto');
+            boxLogin.classList.remove('oculto');
+        }
+    }
 
-        const dados = await resposta.json();
+    // Botão de olhinho para mostrar/ocultar senha
+    function alternarVisibilidadeSenha(inputId, botao) {
+        const input = document.getElementById(inputId);
+        const icone = botao.querySelector('i');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icone.classList.replace('bi-eye', 'bi-eye-slash');
+        } else {
+            input.type = 'password';
+            icone.classList.replace('bi-eye-slash', 'bi-eye');
+        }
+    }
 
-        if (!resposta.ok) {
-            erroEl.textContent = dados.erro || 'Falha ao entrar.';
+    // Envio do formulário de Login
+    document.getElementById('form-login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const matricula = document.getElementById('login-matricula').value;
+        const senha = document.getElementById('login-senha').value;
+        const erroEl = document.getElementById('login-erro');
+        erroEl.classList.add('oculto');
+
+        try {
+            const resposta = await fetch(`${API_URL}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matricula, senha })
+            });
+
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                erroEl.textContent = dados.erro || 'Falha ao entrar.';
+                erroEl.classList.remove('oculto');
+                return;
+            }
+    
+    // Salva o crachá digital e o nome do técnico no navegador
+            localStorage.setItem('token_camel', dados.token);
+            localStorage.setItem('tecnico_nome', dados.tecnico.nome);
+
+            mostrarPainel(dados.tecnico.nome);
+        } catch (error) {
+            erroEl.textContent = 'Erro de conexão com o servidor. Verifique se o backend está rodando.';
+            erroEl.classList.remove('oculto');
+        }
+    });
+
+   // Envio do formulário de Troca / Redefinição de Senha
+    document.getElementById('form-trocar-senha').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const matricula = document.getElementById('rec-matricula').value;
+        const setor = document.getElementById('rec-setor').value;
+        const novaSenha = document.getElementById('rec-nova-senha').value;
+        const confirmaSenha = document.getElementById('rec-confirma-senha').value;
+        const feedbackEl = document.getElementById('troca-feedback');
+
+        feedbackEl.classList.add('oculto');
+        feedbackEl.classList.remove('alert-danger', 'alert-success');
+
+        // Validação local antes de chamar o servidor
+        if (novaSenha !== confirmaSenha) {
+            feedbackEl.textContent = 'As senhas digitadas não coincidem!';
+            feedbackEl.classList.add('alert-danger');
+            feedbackEl.classList.remove('oculto');
             return;
         }
 
-        // Salva o crachá digital e o nome do técnico no navegador
-        localStorage.setItem('token_camel', dados.token);
-        localStorage.setItem('tecnico_nome', dados.tecnico.nome);
+        try {
+            const resposta = await fetch(`${API_URL}/auth/redefinir-senha`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matricula, setor, novaSenha })
+            });
 
-        mostrarPainel(dados.tecnico.nome);
-    } catch (error) {
-        erroEl.textContent = 'Erro de conexão com o servidor. Verifique se o backend está rodando.';
+            const dados = await resposta.json();
+
+            if (!resposta.ok) {
+                feedbackEl.textContent = dados.erro || 'Erro ao alterar senha.';
+                feedbackEl.classList.add('alert-danger');
+                feedbackEl.classList.remove('oculto');
+                return;
+            }
+
+            // Sucesso: avisa o usuário e redireciona automaticamente para o login
+            feedbackEl.textContent = dados.mensagem;
+            feedbackEl.classList.add('alert-success');
+            feedbackEl.classList.remove('oculto');
+
+            setTimeout(() => {
+                e.target.reset();
+                document.getElementById('login-matricula').value = matricula;
+                document.getElementById('login-senha').value = '';
+                alternarTelaAcesso('login');
+            }, 2000);
+
+        } catch (error) {
+            feedbackEl.textContent = 'Erro de conexão com o servidor.';
+            feedbackEl.classList.add('alert-danger');
+            feedbackEl.classList.remove('oculto');
+        }
+    });
+
+    // Abre o painel principal após o login
+    function mostrarPainel(nomeTecnico) {
+        document.getElementById('tela-login').classList.add('oculto');
+        document.getElementById('painel-principal').classList.remove('oculto');
+        document.getElementById('nome-tecnico-logado').textContent = `Técnico: ${nomeTecnico}`;
+
+        // Carrega os dados iniciais do sistema
+        carregarFuncionarios();
+        carregarEpis();
+        carregarRelatorio();
     }
-});
 
-function mostrarPainel(nomeTecnico) {
-    document.getElementById('tela-login').classList.add('oculto');
-    document.getElementById('painel-principal').classList.remove('oculto');
-    document.getElementById('nome-tecnico-logado').textContent = `Técnico: ${nomeTecnico}`;
+    function fazerLogout() {
+        localStorage.removeItem('token_camel');
+        localStorage.removeItem('tecnico_nome');
+        location.reload();
+    }
 
-    // Carrega os dados iniciais do sistema
-    carregarFuncionarios();
-    carregarEpis();
-    carregarRelatorio();
-}
+    // Navegação entre abas
+    function mudarAba(idAba, botaoClicado) {
+        document.querySelectorAll('.aba-conteudo').forEach(aba => aba.classList.add('oculto'));
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('ativo'));
 
-function fazerLogout() {
-    localStorage.removeItem('token_camel');
-    localStorage.removeItem('tecnico_nome');
-    location.reload();
-}
+        document.getElementById(idAba).classList.remove('oculto');
+        botaoClicado.classList.add('ativo');
 
-// Navegação entre abas
-function mudarAba(idAba, botaoClicado) {
-    document.querySelectorAll('.aba-conteudo').forEach(aba => aba.classList.add('oculto'));
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('ativo'));
+        if (idAba === 'aba-relatorio') carregarRelatorio();
+    }
 
-    document.getElementById(idAba).classList.remove('oculto');
-    botaoClicado.classList.add('ativo');
-
-    if (idAba === 'aba-relatorio') carregarRelatorio();
-}
-
-// ============================================================================
 // 3. GESTÃO DE FUNCIONÁRIOS
-// ============================================================================
 async function carregarFuncionarios() {
     try {
         const res = await fetch(`${API_URL}/funcionarios`, { headers: getHeaders() });
@@ -145,9 +229,7 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
     }
 });
 
-// ============================================================================
 // 4. GESTÃO DE ESTOQUE DE EPIs
-// ============================================================================
 async function carregarEpis() {
     try {
         const res = await fetch(`${API_URL}/epis`, { headers: getHeaders() });
@@ -230,10 +312,7 @@ async function reporEstoque(epiId, nomeEpi) {
         alert('Erro ao repor estoque.');
     }
 }
-
-// ============================================================================
 // 5. MOVIMENTAÇÃO: ENTREGA E DEVOLUÇÃO
-// ============================================================================
 document.getElementById('form-movimentacao').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
@@ -261,9 +340,7 @@ document.getElementById('form-movimentacao').addEventListener('submit', async (e
     }
 });
 
-// ============================================================================
 // 6. RELATÓRIO MENSAL COMPLETO
-// ============================================================================
 async function carregarRelatorio() {
     const mes = document.getElementById('rel-mes').value;
     const ano = document.getElementById('rel-ano').value;
