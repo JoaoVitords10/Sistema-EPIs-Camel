@@ -326,3 +326,11 @@ tr:hover {
         padding: 0;
     }
 }
+
+/* Fundo fixo para o painel interno após login */
+#painel-principal {
+    min-height: 100vh;
+    background: linear-gradient(rgba(105, 149, 211, 0.88), rgba(51, 57, 66, 0.92)),
+                url('../img/Carrosel3jpeg.webp') no-repeat center center fixed;
+    background-size: cover;
+    }

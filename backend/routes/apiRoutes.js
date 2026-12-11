@@ -7,229 +7,335 @@ const EPI = require('../models/EPI');
 const Usuario = require('../models/Usuario');
 const Movimentacao = require('../models/Movimentacao');
 
-// MIDDLEWARE DE SEGURANÇA (Verifica se o Técnico está logado) //
+// 1. MIDDLEWARE DE SEGURANÇA (Verifica se o Técnico está logado)
 
-    function verificarToken(req, res, next){
-        const authHeader = req.headers['authorization'];  
-        const token = authHeader && authHeader.split(' ')[1];  // Separa "Bearer <TOKEN>" pelo espaço e pega a segunda parte
-        if (!token) return res.status(401).json({ erro: 'Acesso negado. Faça login.'});
+function verificarToken(req, res, next) {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+    if (!token) return res.status(401).json({ erro: 'Acesso negado. Faça login.' });
 
-        jwt.verify(token, process.env.JWT_SECRET, (err, UsuarioDecodificado) => {
-            if (err) { 
-                return res.status(403).json({ erro: 'Token Inválido ou Expirado.'});
-            }
-            req.Usuario = UsuarioDecodificado;  // Salva os dados do técnico logado dentro da requisição para usarmos depois
-            next(); // Autoriza a entrada na rota
+    jwt.verify(token, process.env.JWT_SECRET, (err, UsuarioDecodificado) => {
+        if (err) {
+            return res.status(403).json({ erro: 'Token Inválido ou Expirado.' });
+        }
+        req.Usuario = UsuarioDecodificado;
+        next();
+    });
+}
+
+
+// FUNÇÃO AUXILIAR: GERA SEQUENCIAL ÚNICO DE 5 DÍGITOS ("00001", "00002"...)
+async function gerarProximoSequencial(Model, campo) {
+    const registros = await Model.find({}, { [campo]: 1 });
+    let maiorNumero = 0;
+
+    registros.forEach(item => {
+        const valor = item[campo];
+        // Considera apenas valores numéricos puros (ignora "ADMIN", "TEC01", etc.)
+        if (valor && /^\d+$/.test(valor)) {
+            const num = parseInt(valor, 10);
+            if (num > maiorNumero) maiorNumero = num;
+        }
+    });
+
+    const proximo = maiorNumero + 1;
+    if (proximo > 99999) {
+        throw new Error('Limite máximo de 99999 registros atingido.');
+    }
+    return String(proximo).padStart(5, '0');
+}
+
+// 2. AUTENTICAÇÃO (Cadastro de Técnico, Login e Redefinição de Senha)
+router.post('/auth/registrar-tecnico', async (req, res) => {
+    try {
+        const { nome, matricula, setor, senha } = req.body;
+        if (!senha) return res.status(400).json({ erro: 'Senha é obrigatória para técnico.' });
+
+        const salt = await bcrypt.genSalt(10);
+        const SenhaHash = await bcrypt.hash(senha, salt);
+
+        const novoTecnico = await Usuario.create({
+            nome,
+            matricula,
+            setor,
+            cargo: 'TECNICO',
+            senha: SenhaHash
         });
-    };
-// AUTENTICAÇÃO (Cadastro de Técnico e Login)
 
-    // Rota para criar o primeiro técnico (ou novos técnicos)
-    router.post('/auth/registrar-tecnico', async (req, res) => {
-        try {
-            const {nome, matricula, setor, senha} = req.body;
-            if (!senha) return res.status(400).json({ erro: 'Senha é obrigatória para técnico.'});
+        res.status(201).json({ mensagem: 'Técnico cadastrado com sucesso!', id: novoTecnico._id });
+    } catch (error) {
+        res.status(400).json({ erro: 'Erro ao cadastrar técnico: ' + error.message });
+    }
+});
 
-            const salt = await bcrypt.genSalt(10);
-            const SenhaHash = await bcrypt.hash(senha, salt);
-
-            const novoTecnico = await Usuario.create({
-                nome,
-                matricula,
-                setor,
-                cargo: 'TECNICO',
-                senha: SenhaHash
-            });
-
-            res.status(201).json({ mensagem: 'Técnico cadastrado com sucesso!',  id: novoTecnico._id});
-        } catch (error) {
-            res.status(400).json({ erro: 'Error ao cadastrar técnico' + error.message });
-          }
-    });
-
-    //Rota de Login
-    router.post('/auth/login', async (req, res) => {
-        try {
-            const { matricula, senha } = req.body;
-            const tecnico = await Usuario.findOne({ matricula, cargo: 'TECNICO'});
-             if (!tecnico){
-                return res.status(404).json({ erro: 'Técnico não encontrado' });
-             }
-             const senhaValida = await bcrypt.compare(senha, tecnico.senha);
-             if (!senhaValida) {
-                return res.status(401).json({ erro: 'Senha incorreta.'});
-             }
-    // Gera um crachá digital válido por 10 horas (turno de trabalho)
-    const token = jwt.sign(
-        { id: tecnico._id, nome: tecnico.nome },
-        process.env.JWT_SECRET,
-        { expiresIn: '10h'}
-    );
-
-        res.json({ token, tecnico: {id: tecnico._id, nome: tecnico.nome, matricula: tecnico.matricula} });
-        } catch (error){
-            res.status(500).json({ erro: 'Erro interno no login'});
+router.post('/auth/login', async (req, res) => {
+    try {
+        const { matricula, senha } = req.body;
+        const tecnico = await Usuario.findOne({ matricula, cargo: 'TECNICO' });
+        if (!tecnico) {
+            return res.status(404).json({ erro: 'Técnico não encontrado' });
         }
-    });
-
-    // ROTA: REDEFINIR / TROCAR SENHA (Esqueceu a senha)
-    router.post('/auth/redefinir-senha', async(req, res) => {
-        try {
-            const {matricula, setor, novaSenha} = req.body;
-
-            if (!matricula || !setor || !novaSenha) {
-                return res.status(400).json({ erro: 'Preencha matrícula, setor e a nova senha.'});
-            }
-
-           // Busca o técnico validando matrícula e setor (case-insensitive no setor)
-            const tecnico = await Usuario.findOne({
-                matricula: matricula.trim(),
-                setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i')},
-                cargo: 'TECNICO'
-            });
-
-            if (!tecnico) {
-                return res.status(404).json({ erro: 'Técnico não encontrado'});
-            }
-
-            // Criptografa a nova senha antes de salvar no MongoDB
-            const salt = await bcrypt.genSalt(10);
-            tecnico.senha = await bcrypt.hash(novaSenha, salt);
-            await tecnico.save();
-
-            res.json({ mensagem: 'Senha alterada com Sucesso! Redirecionando para o login...'});
-        } catch  (error) {
-            res.status(500).json({ erro: 'Erro ao redefinir senha:' +  error.message});
+        const senhaValida = await bcrypt.compare(senha, tecnico.senha);
+        if (!senhaValida) {
+            return res.status(401).json({ erro: 'Senha incorreta.' });
         }
-    });
 
-    //GESTÃO DE FUNCIONÁRIOS (Protegido por Token)
-    router.post('/funcionarios', verificarToken, async (req, res) => {
-        try { 
-            const {nome, matricula, setor } = req.body;
-            const funcionario = await Usuario.create({
-                nome,
-                matricula,
-                setor,
-                cargo: 'FUNCIONARIO'
-            });
-            res.status(201).json(funcionario);
-        } catch (error) {
-            res.status(400).json({ erro: 'Error ao cadastrar funcionário (verifique se a matrícula já existe).'});
+        const token = jwt.sign(
+            { id: tecnico._id, nome: tecnico.nome },
+            process.env.JWT_SECRET,
+            { expiresIn: '10h' }
+        );
+
+        res.json({ token, tecnico: { id: tecnico._id, nome: tecnico.nome, matricula: tecnico.matricula } });
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro interno no login' });
+    }
+});
+
+router.post('/auth/redefinir-senha', async (req, res) => {
+    try {
+        const { matricula, setor, novaSenha } = req.body;
+
+        if (!matricula || !setor || !novaSenha) {
+            return res.status(400).json({ erro: 'Preencha matrícula, setor e a nova senha.' });
         }
-    });
 
-    router.get('/funcionarios', verificarToken, async (req, res) => {
-        try {
-            // Lista todos os usuários (funcionários e técnicos) ordenados por nome
-            const lista = await Usuario.find().select('-senha').sort({ nome: 1});
-            res.json(lista);
-        }  catch (error) {
-            res.status(500).json({ erro: 'Error ao buscar funcionários.' });
+        const tecnico = await Usuario.findOne({
+            matricula: matricula.trim(),
+            setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i') },
+            cargo: 'TECNICO'
+        });
+
+        if (!tecnico) {
+            return res.status(404).json({ erro: 'Técnico não encontrado' });
         }
-    });
 
-    //GESTÃO DE ESTOQUE DE EPIs (Protegido por Token)
-    router.post('/epis', verificarToken, async (req, res) => {
+        const salt = await bcrypt.genSalt(10);
+        tecnico.senha = await bcrypt.hash(novaSenha, salt);
+        await tecnico.save();
+
+        res.json({ mensagem: 'Senha alterada com Sucesso! Redirecionando para o login...' });
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao redefinir senha: ' + error.message });
+    }
+});
+
+// 3. GESTÃO DE FUNCIONÁRIOS (Matrícula Sequencial Automática)
+router.post('/funcionarios', verificarToken, async (req, res) => {
+    try {
+        const { nome, funcao, setor } = req.body;
+        if (!nome || !funcao || !setor) {
+            return res.status(400).json({ erro: 'Preencha Nome, Função e Setor.' });
+        }
+
+        const novaMatricula = await gerarProximoSequencial(Usuario, 'matricula');
+
+        const funcionario = await Usuario.create({
+            nome: nome.trim(),
+            matricula: novaMatricula,
+            funcao: funcao.trim(),
+            setor: setor.trim(),
+            cargo: 'FUNCIONARIO'
+        });
+
+        res.status(201).json({
+            mensagem: `Funcionário cadastrado com matrícula ${novaMatricula}!`,
+            funcionario
+        });
+    } catch (error) {
+        res.status(400).json({ erro: 'Erro ao cadastrar funcionário: ' + error.message });
+    }
+});
+
+router.get('/funcionarios', verificarToken, async (req, res) => {
+    try {
+        const lista = await Usuario.find().select('-senha').sort({ matricula: 1 });
+        res.json(lista);
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao buscar funcionários.' });
+    }
+});
+
+// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial Automático)
+router.post('/epis', verificarToken, async (req, res) => {
     try {
         const { nome, ca, quantidadeEstoque, validade } = req.body;
-        const novoEpi = await EPI.create({ nome, ca, quantidadeEstoque, validade });
-        res.status(201).json(novoEpi);
+        const novoCodigo = await gerarProximoSequencial(EPI, 'codigo');
+
+        const novoEpi = await EPI.create({
+            codigo: novoCodigo,
+            nome: nome.trim(),
+            ca: ca.trim(),
+            quantidadeEstoque: Number(quantidadeEstoque),
+            validade: validade || null
+        });
+
+        res.status(201).json({
+            mensagem: `EPI cadastrado com código ${novoCodigo}!`,
+            epi: novoEpi
+        });
     } catch (error) {
         res.status(400).json({ erro: 'Erro ao cadastrar EPI: ' + error.message });
     }
 });
 
-    router.get('/epis', verificarToken, async (req, res) => {
-        try {
-            const epis = await EPI.find().sort({ nome: 1 });
-            res.json(epis);
-        } catch (error) {
-            res.status(500).json({ erro: 'Erro ao listar EPIs.' });
-        }
-    });
+router.get('/epis', verificarToken, async (req, res) => {
+    try {
+        const epis = await EPI.find().sort({ codigo: 1, nome: 1 });
+        res.json(epis);
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao listar EPIs.' });
+    }
+});
 
-    // Rota para repor estoque quando chega compra nova na Camel
-    router.patch('/epis/:id/repor', verificarToken, async (req, res) => {
-        try {
-            const { quantidadeAdicional } = req.body;
-            const epi = await EPI.findByIdAndUpdate(
-                req.params.id,
-                { $inc: { quantidadeEstoque: Number(quantidadeAdicional) } }, // $inc soma ao valor atual
-                { new: true }
-            );
-            res.json(epi);
-        } catch (error) {
-            res.status(400).json({ erro: 'Erro ao atualizar estoque.' });
-        }
-    });
+router.patch('/epis/:id/repor', verificarToken, async (req, res) => {
+    try {
+        const { quantidadeAdicional } = req.body;
+        const epi = await EPI.findByIdAndUpdate(
+            req.params.id,
+            { $inc: { quantidadeEstoque: Number(quantidadeAdicional) } },
+            { new: true }
+        );
+        res.json(epi);
+    } catch (error) {
+        res.status(400).json({ erro: 'Erro ao atualizar estoque.' });
+    }
+});
 
+// 5. MOVIMENTAÇÃO: ENTREGA, DEVOLUÇÃO E DEVOLUÇÃO/ENTREGA SIMULTÂNEA
+router.post('/movimentacoes', verificarToken, async (req, res) => {
+    try {
+        const {
+            funcionarioId,
+            tipo,
+            epiId,
+            quantidade,
+            epiDevolucaoId,
+            quantidadeDevolucao,
+            observacao
+        } = req.body;
 
-    //MOVIMENTAÇÃO: ENTREGA E DEVOLUÇÃO (Atualiza o estoque automaticamente)
-    router.post('/movimentacoes', verificarToken, async (req, res) => {
-        try { 
-            const{ funcionarioId, epiId, tipo, quantidade, observacao } = req.body;
-            const qtd = Number(quantidade);
+        const dataAtual = new Date();
+        const tecnicoId = req.Usuario.id;
 
-            const epi = await EPI.findById(epiId);
-            if (!epi) return res.status(404).json({ erro: 'EPI não encontrado.'});
+        // CASO 1: DEVOLUÇÃO + ENTREGA NA MESMA OPERAÇÃO
+        if (tipo === 'DEVOLUCAO_ENTREGA') {
+            const qtdDev = Number(quantidadeDevolucao);
+            const qtdEnt = Number(quantidade);
 
-            if (tipo === 'ENTREGA') {
-                if (epi.quantidadeEstoque < qtd){
-                    return res.status(400).json({
-                        erro: `Estoque insuficiente! Disponível: ${epi.quantidadeEstoque}`
-                     });
-                }
-                epi.quantidadeEstoque -= qtd;
-            } else if (tipo === 'DEVOLUCAO') {
-                epi.quantidadeEstoque += qtd;
-            } else { 
-                return res.status(400).json({ erro: 'Tipo inválido. Use ENTREGA ou DEVOLUCAO.' });
+            if (!epiDevolucaoId || qtdDev < 1 || !epiId || qtdEnt < 1) {
+                return res.status(400).json({ erro: 'Informe os EPIs e quantidades de devolução e entrega.' });
             }
 
-            // Salva o novo saldo no estoque
-            await epi.save();
+            const epiDev = await EPI.findById(epiDevolucaoId);
+            const epiEnt = await EPI.findById(epiId);
 
-            // Registra o histórico usando o ID do técnico que veio do Token
-            const movimentacao = await Movimentacao.create({
-                funcionarioId,
-                tecnicoId: req.Usuario.id,
-                epiId,
-                tipo,
-                quantidade: qtd,
-                observacao
-            });
+            if (!epiDev || !epiEnt) {
+                return res.status(404).json({ erro: 'Um dos EPIs selecionados não foi encontrado.' });
+            }
 
-            res.status(201).json({ mensagem: 'Movimentação registrada!', movimentacao});
-        } catch (error) {
-            res.status(400).json({ erro: 'Erro ao registrar movimentação' + error.message});
+            const saldoDisponivel = (epiDev._id.equals(epiEnt._id))
+                ? epiEnt.quantidadeEstoque + qtdDev
+                : epiEnt.quantidadeEstoque;
+
+            if (saldoDisponivel < qtdEnt) {
+                return res.status(400).json({
+                    erro: `Estoque insuficiente para entrega! Disponível: ${saldoDisponivel}`
+                });
+            }
+
+            if (epiDev._id.equals(epiEnt._id)) {
+                epiEnt.quantidadeEstoque = epiEnt.quantidadeEstoque + qtdDev - qtdEnt;
+                await epiEnt.save();
+            } else {
+                epiDev.quantidadeEstoque += qtdDev;
+                epiEnt.quantidadeEstoque -= qtdEnt;
+                await epiDev.save();
+                await epiEnt.save();
+            }
+
+            await Movimentacao.create([
+                {
+                    funcionarioId,
+                    tecnicoId,
+                    epiId: epiDevolucaoId,
+                    tipo: 'DEVOLUCAO',
+                    quantidade: qtdDev,
+                    observacao: `[Troca/Devolução] ${observacao}`,
+                    dataHora: dataAtual
+                },
+                {
+                    funcionarioId,
+                    tecnicoId,
+                    epiId: epiId,
+                    tipo: 'ENTREGA',
+                    quantidade: qtdEnt,
+                    observacao: `[Troca/Entrega] ${observacao}`,
+                    dataHora: dataAtual
+                }
+            ]);
+
+            return res.status(201).json({ mensagem: 'Devolução e Entrega registradas com sucesso!' });
         }
-    });
 
-    //RELATÓRIO MENSAL COMPLETO (Para não dar fumo no fim do mês)
-    router.get('/relatorios', verificarToken, async (req, res) => {
-        try{
-            // Recebe mes=ano=2026 na URL. Se não enviar, pega o mês e ano atuais.
-            const hoje = new Date();
-            const mes = parseInt(req.query.mes) || (hoje.getMonth() + 1);
-            const ano = parseInt(req.query.ano) || hoje.getFullYear();
+        // CASO 2: OPERAÇÃO SIMPLES (APENAS ENTREGA OU APENAS DEVOLUÇÃO)
+        const qtd = Number(quantidade);
+        const epi = await EPI.findById(epiId);
+        if (!epi) return res.status(404).json({ erro: 'EPI não encontrado.' });
 
-            // Cria o intervalo exato do primeiro ao último segundo do mês
-            const dataInicio = new Date(ano, mes - 1, 1, 0, 0, 0);
-            const dataFim = new Date(ano, mes, 0, 23, 59, 59);
+        if (tipo === 'ENTREGA') {
+            if (epi.quantidadeEstoque < qtd) {
+                return res.status(400).json({
+                    erro: `Estoque insuficiente! Disponível: ${epi.quantidadeEstoque}`
+                });
+            }
+            epi.quantidadeEstoque -= qtd;
+        } else if (tipo === 'DEVOLUCAO') {
+            epi.quantidadeEstoque += qtd;
+        } else {
+            return res.status(400).json({ erro: 'Tipo inválido. Use ENTREGA ou DEVOLUCAO.' });
+        }
 
-            const relatorio = await Movimentacao.find({
-                dataHora: { $gte: dataInicio, $lte: dataFim }
-            })
-            .populate('funcionarioId', 'nome matricula setor') // Puxa dados do funcionário
-            .populate('epiId', 'nome ca') // Puxa dados do EPI
-            .populate('tecnicoId', 'nome')  // Puxa quem entregou
-            .sort({ dataHora: -1 }); // Mais recentes primeiro
+        await epi.save();
 
-            res.json(relatorio);
-         } catch (error) {
-            res.status(500).json({ erro: 'Error ao gerar relatórios' + error.message });
-         }
-    });
+        const movimentacao = await Movimentacao.create({
+            funcionarioId,
+            tecnicoId,
+            epiId,
+            tipo,
+            quantidade: qtd,
+            observacao,
+            dataHora: dataAtual
+        });
 
-    module.exports = router;
+        res.status(201).json({ mensagem: 'Movimentação registrada!', movimentacao });
+    } catch (error) {
+        res.status(400).json({ erro: 'Erro ao registrar movimentação: ' + error.message });
+    }
+});
+
+// 6. RELATÓRIO MENSAL COMPLETO (Inclui código do EPI e observação)
+router.get('/relatorios', verificarToken, async (req, res) => {
+    try {
+        const hoje = new Date();
+        const mes = parseInt(req.query.mes) || (hoje.getMonth() + 1);
+        const ano = parseInt(req.query.ano) || hoje.getFullYear();
+
+        const dataInicio = new Date(ano, mes - 1, 1, 0, 0, 0);
+        const dataFim = new Date(ano, mes, 0, 23, 59, 59);
+
+        const relatorio = await Movimentacao.find({
+            dataHora: { $gte: dataInicio, $lte: dataFim }
+        })
+        .populate('funcionarioId', 'nome matricula setor')
+        .populate('epiId', 'codigo nome ca')
+        .populate('tecnicoId', 'nome')
+        .sort({ dataHora: -1 });
+
+        res.json(relatorio);
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao gerar relatórios: ' + error.message });
+    }
+});
+
+module.exports = router;
