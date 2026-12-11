@@ -28,54 +28,62 @@ body {
     display: none !important;
 }
 
-/* ==========================================================================
-   TELA DE LOGIN
-   ========================================================================== */
+/*    TELA DE LOGIN  */
 .login-container {
     min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, var(--cor-primaria), #1a5276);
+
+    /* Película azul escura translúcida + imagem fixa cobrindo toda a tela */
+    background: linear-gradient(rgba(15, 61, 104, 0.72), rgba(9, 39, 68, 0.85)),
+    url('../img/fotoEPIs3.webp') no-repeat center center fixed;
+    background-size: cover;
     padding: 20px;
 }
 
 .login-card {
-    background: var(--cor-card);
-    padding: 40px 30px;
-    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.97);
+    padding: 35px 30px;
+    border-radius: 12px;
     width: 100%;
-    max-width: 400px;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-    text-align: center;
+    max-width: 420px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.35);
+    border-top: 5px solid var(--cor-destaque);
 }
 
 .logo-login {
-    max-height: 70px;
-    margin-bottom: 15px;
+    max-height: 75px;
+    margin-bottom: 12px;
 }
 
-.login-card h2 {
+.btn-camel {
+    background-color: var(--cor-primaria);
+    color: white;
+    font-weight: 600;
+    border: none;
+    transition: 0.2s;
+}
+
+.btn-camel:hover {
+    background-color: var(--cor-primaria-hover);
+    color: white;
+}
+
+.link-senha {
     color: var(--cor-primaria);
-    margin-bottom: 5px;
-}
-
-.subtitulo {
-    font-size: 0.9rem;
-    color: #7f8c8d;
-    margin-bottom: 25px;
-}
-
-.mensagem-erro {
-    color: var(--cor-alerta);
-    margin-top: 15px;
+    text-decoration: none;
     font-size: 0.9rem;
     font-weight: 600;
+    cursor: pointer;
 }
 
-/* ==========================================================================
-   BARRA DE NAVEGAÇÃO (HEADER)
-   ========================================================================== */
+.link-senha:hover {
+    color: var(--cor-destaque);
+    text-decoration: underline;
+}
+
+/*   BARRA DE NAVEGAÇÃO (HEADER) */
 .navbar {
     background-color: var(--cor-primaria);
     color: white;
@@ -142,9 +150,7 @@ body {
     font-weight: bold;
 }
 
-/* ==========================================================================
-   CONTEÚDO, CARTÕES E FORMULÁRIOS
-   ========================================================================== */
+/*  CONTEÚDO, CARTÕES E FORMULÁRIOS  */
 .container {
     max-width: 1200px;
     margin: 25px auto;
@@ -233,9 +239,7 @@ body {
     margin-top: 10px;
 }
 
-/* ==========================================================================
-   TABELAS E BADGES DE STATUS
-   ========================================================================== */
+/* TABELAS E BADGES DE STATUS */
 .tabela-responsiva {
     overflow-x: auto;
 }
@@ -289,9 +293,7 @@ tr:hover {
     color: white;
 }
 
-/* ==========================================================================
-   RELATÓRIO MENSAL E CONFIGURAÇÃO DE IMPRESSÃO
-   ========================================================================== */
+/* RELATÓRIO MENSAL E CONFIGURAÇÃO DE IMPRESSÃO */
 .filtro-bar {
     display: flex;
     gap: 15px;
