@@ -21,9 +21,9 @@ const movimentacaoSchema = new mongoose.Schema({
         enum: ['ENTREGA', 'DEVOLUCAO'],
         required: true
     },
-    quantidade: {type: Number, required: true, min: 1},
-    observacao: {type: String},
-    dataHora: {type: Date, default: Date.now},
+    quantidade: { type: Number, required: true, min: 1 },
+    observacao: { type: String },
+    dataHora: { type: Date, default: Date.now }
 });
 
 module.exports = mongoose.model('Movimentacao', movimentacaoSchema);
