@@ -72,6 +72,37 @@ const Movimentacao = require('../models/Movimentacao');
         }
     });
 
+    // ROTA: REDEFINIR / TROCAR SENHA (Esqueceu a senha)
+    router.post('/auth/redefinir-senha', async(req, res) => {
+        try {
+            const {matricula, setor, novaSenha} = req.body;
+
+            if (!matricula || !setor || !novaSenha) {
+                return res.status(400).json({ erro: 'Preencha matrícula, setor e a nova senha.'});
+            }
+
+           // Busca o técnico validando matrícula e setor (case-insensitive no setor)
+            const tecnico = await Usuario.findOne({
+                matricula: matricula.trim(),
+                setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i')},
+                cargo: 'TECNICO'
+            });
+
+            if (!tecnico) {
+                return res.status(404).json({ erro: 'Técnico não encontrado'});
+            }
+
+            // Criptografa a nova senha antes de salvar no MongoDB
+            const salt = await bcrypt.genSalt(10);
+            tecnico.senha = await bcrypt.hash(novaSenha, salt);
+            await tecnico.save();
+
+            res.json({ mensagem: 'Senha alterada com Sucesso! Redirecionando para o login...'});
+        } catch  (error) {
+            res.status(500).json({ erro: 'Erro ao redefinir senha:' +  error.message});
+        }
+    });
+
     //GESTÃO DE FUNCIONÁRIOS (Protegido por Token)
     router.post('/funcionarios', verificarToken, async (req, res) => {
         try { 
