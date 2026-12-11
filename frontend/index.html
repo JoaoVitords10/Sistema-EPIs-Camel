@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de EPIs - Camel</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="icon" type="image/png" href="./img/logoSite2.webp">
+</head>
+<body> 
+
+  <!--TELA 1: LOGIN DO TÉCNICO DE SEGURANÇA-->  
+    <div id="tela-login" class="login-container">
+        <div class="login-card">
+            <img src="./img/logoSite.webp" alt="logoSite" class="logo-login" onerror="this.style.display='none'">
+            <h2>SESMT - Controle de EPIs</h2>
+            <p class="subititulo">Acesso restrito aos Técnicos de Segurança</p>
+
+            <form id="form-login">
+                <div class="campo">
+                    <label for="login-matricula">Matrícula do Técnico</label>
+                    <input type="text" id="login-matricula" placeholder="Ex: TEC01" required>
+                </div>
+                <div class="campo">
+                    <label for="login-senha">Senha</label>
+                    <input type="password" id="login-senha" placeholder="Digite sua senha" required>
+                </div>
+                <button type="submit" class="btn-primario btn-bloco">Entrar no Sistema</button>
+            </form>
+            <p id="login-erro" class="mensagem-erro"></p>
+        </div>
+    </div>
+
+    <!-- TELA 2: PAINEL PRINCIPAL (SÓ APARECE APÓS O LOGIN) -->
+    <div id="painel-principal" class="oculto">
+        <!--cabeçalho/Barra de Navegação-->
+        
+        <header class="navbar no-print">
+            <div class="navbar-marca">
+                <img src="./img/logoSite2.webp" alt="logoSite2" class="logo-nav" onerror="this.style.display='none'">
+                <span>Sistema de EPIs | <strong>Camel</strong></span>
+            </div>
+
+            <nav class="navbar-menu">
+                <button class="tab-btn ativo" onclick="mudarAba('aba-movimentacao', this)">Entregas / Devoluçoões</button>
+                <button class="tab-btn" onclick="mudarAba('aba-estoque', this)">Estoque de EPIs</button>
+                <button class="tab-btn" onclick="mudarAba('aba-funcionarios', this)">Funcionários</button>
+                <button class="tab-btn" onclick="mudarAba('aba-relatorio', this)">Relatório Mensal</button>
+            </nav>
+
+            <div class="navbar-usuario">
+                <span id="nome-tecnico-logado">Técnico</span>
+                <button onclick="fazerLogout()" class="btn-sair">Sair</button>
+            </div>
+        </header>
+
+        <main class="container">
+
+        <!-- ABA 1: REGISTRAR ENTREGA OU DEVOLUÇÃO-->
+            <section id="aba-movimentacao" class="aba-conteudo">
+                <div class="card">
+                    <h3>Registrar Movimentação de EPI</h3>
+                    <form id="form-movimentacao" class="grid-form">
+                        <div class="campo">
+                            <label for="mov-tipo">Tipo de Operação</label>
+                            <select id="mov-tipo" required>
+                                <option value="ENTREGA">ENTREGA (Saida do Estoque)</option>
+                                <option value="DEVOLUCAO">DEVOLUÇÂO (Retorno ao Estoque)</option>
+                            </select>
+                        </div>
+
+                        <div class="campo">
+                            <label for="mov-funcionario">Funcionário</label>
+                            <select id="mov-funcionario" required>
+                                <option value="">Carregando Funcionários...</option>
+                            </select>
+                        </div>
+
+                        <div class="campo">
+                            <label for="mov-epi">Equipamento (EPI)</label>
+                            <select id="mov-epi" required>
+                                <option value="">Carregando EPIs...</option>
+                            </select>
+                        </div>
+
+                        <div class="campo">
+                            <label for="mov-quantidade">Quantidade</label>
+                            <input type="number" id="mov-quantidade" min="1" value="1" required>
+                        </div>
+
+                        <div class="campo campo-largo">
+                            <label for="mov-observacao">Observação (Motivo / Estado do EPI)</label>
+                            <input type="text" id="mov-observacao" placeholder="Ex: Troca por desgate natural, entrega inicial...">
+                        </div>
+
+                        <div class="campo-acao">
+                            <button type="submit" class="btn-primario">Confirmar Movimentação</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+        <!-- ABA 2: CONTROLE DE ESTOQUE DE EPIs-->
+         <section id="aba-estoque" class="aba-conteudo oculto">
+            <div class="card">
+                <h3>Cadastrar Novo EPI no Estoque</h3>
+                <form id="form-epi" class="grid-form">
+                    <div class="campo">
+                        <label for="epi-nome">Nome do Equipamento</label>
+                        <input type="text" id="epi-nome" placeholder="Ex: luva " required>
+                    </div>
+                    <div class="campo">
+                        <label for="epi-ca">Número do C.A.</label>
+                        <input type="text" id="epi-ca" placeholder="Ex: 12345" required>
+                    </div>
+                    <div class="campo">
+                        <label for="epi-qtd">Quantidade inicial</label>
+                        <input type="number" id="epi-qtd" min="0" value="0" required>
+                    </div>
+                    <div class="campo">
+                        <label for="epi-validade">Validade do Lote/CA</label>
+                        <input type="date" id="epi-validade">
+                    </div>
+                    <div class="campo-acao">
+                        <button type="submit" class="btn-primario">Cadastrar EPI</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Saldo Atual do Estoque</h3>
+                <div class="tabela-responsiva">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Equipamento</th>
+                                <th>C.A.</th>
+                                <th>Validade</th>
+                                <th>Em Estoque</th>
+                                <th>Repor Estoque</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-epis"></tbody>
+                    </table>
+                </div>
+            </div>
+         </section>
+
+        <!-- ABA 3: CADASTRO DE FUNCIONÁRIOS-->
+         <section id="aba-funcionarios" class="aba-conteudo oculto">
+            <div class="card">
+                <h3>Cadastrar Novo Funcionário</h3>
+                <form id="form-funcionario" class="grid-form">
+                    <div class="campo">
+                        <label for="func-nome">Nome Completo</label>
+                        <input type="text" id="func-nome" placeholder="Ex: Maria Souza" required>
+                    </div>
+                    <div class="campo">
+                        <label for="func-matricula">Matrícula</label>
+                        <input type="text" id="func-matricula" placeholder="Ex: 4502" required>
+                    </div>
+                    <div class="campo">
+                        <label for="func-setor">Setor</label>
+                        <input type="text" id="func-setor" placeholder="Ex: Operacional / Admin" required>
+                    </div>
+                    <div class="campo-acao">
+                        <button type="submit" class="btn-primario">Salvar Funcionário</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Funcionários Cadastrados</h3>
+                <div class="tabela-responsiva">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Matrícula</th>
+                                <th>Nome</th>
+                                <th>Setor</th>
+                                <th>Perfil</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-funcionarios"></tbody>
+                    </table>
+                </div>
+            </div>
+         </section>
+
+         <!-- ABA 4: RELATÓRIO MENSAL COMPLETO -->
+         <section id="aba-relatorio" class="aba-conteudo oculto">
+                <div class="card no-print">
+                    <h3>Filtrar Fechamento Mensal</h3>
+                    <div class="filtro-bar">
+                        <div class="campo">
+                            <label for="rel-mes">Mês</label>
+                            <select id="rel-mes">
+                                <option value="1">Janeiro</option>
+                                <option value="2">Fevereiro</option>
+                                <option value="3">Março</option>
+                                <option value="4">Abril</option>
+                                <option value="5">Maio</option>
+                                <option value="6">Junho</option>
+                                <option value="7">Julho</option>
+                                <option value="8">Agosto</option>
+                                <option value="9">Setembro</option>
+                                <option value="10">Outubro</option>
+                                <option value="11">Novembro</option>
+                                <option value="12">Dezembro</option>
+                            </select>
+                        </div>
+                        <div class="campo">
+                            <label for="rel-ano">Ano</label>
+                            <input type="number" id="rel-ano" value="2026" min="2024" max="2035">
+                        </div>
+                        <button onclick="carregarRelatorio()" class="btn-primario">Gerar Relatório</button>
+                        <button onclick="window.print()" class="btn-secundario">Imprimir / Salvar PDF</button>
+                     </div>
+                </div>
+
+                <div class="card area-impressao">
+                    <div class="cabecalho-relatorio">
+                        <img src="./img/fotoEPIs.webp" alt="" class="logo-relatorio" onerror="this.style.display='none'">
+                        <div>
+                            <h2>Relatório Mensal de Movimentação de EPIs - Camel</h2>
+                            <p id="relatorio-periodo">Período: --/----</p>
+                        </div>
+                    </div>
+
+                    <div class="tabela-responsiva">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Data e Hora</th>
+                                    <th>Matrícula</th>
+                                    <th>Funcionário</th>
+                                    <th>Setor</th>
+                                    <th>Operação</th>
+                                    <th>EPI (C.A.)</th>
+                                    <th>Qtd</th>
+                                    <th>Técnico Resp.</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-relatorio"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+         <script src="./js/app.js"></script>
+</body>
+</html>
