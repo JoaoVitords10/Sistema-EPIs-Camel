@@ -8,12 +8,10 @@ let listaEpisCache = [];
 // 1. INICIALIZAÇÃO E CONTROLE DE SESSÃO (TOKEN)
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    // Define o mês e ano atuais no filtro do relatório
     const hoje = new Date();
     document.getElementById('rel-mes').value = hoje.getMonth() + 1;
     document.getElementById('rel-ano').value = hoje.getFullYear();
 
-    // Verifica se o técnico já está logado
     const token = localStorage.getItem('token_camel');
     const nomeTecnico = localStorage.getItem('tecnico_nome');
 
@@ -22,7 +20,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// Helper para montar os cabeçalhos com o Token JWT em todas as requisições
 function getHeaders() {
     return {
         'Content-Type': 'application/json',
@@ -48,7 +45,6 @@ function alternarTelaAcesso(tela) {
     }
 }
 
-// Botão de olhinho para mostrar/ocultar senha
 function alternarVisibilidadeSenha(inputId, botao) {
     const input = document.getElementById(inputId);
     const icone = botao.querySelector('i');
@@ -61,7 +57,6 @@ function alternarVisibilidadeSenha(inputId, botao) {
     }
 }
 
-// Envio do formulário de Login
 document.getElementById('form-login').addEventListener('submit', async (e) => {
     e.preventDefault();
     const matricula = document.getElementById('login-matricula').value;
@@ -84,7 +79,6 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
             return;
         }
 
-        // Salva o crachá digital e o nome do técnico no navegador
         localStorage.setItem('token_camel', dados.token);
         localStorage.setItem('tecnico_nome', dados.tecnico.nome);
 
@@ -95,7 +89,6 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
     }
 });
 
-// Envio do formulário de Troca / Redefinição de Senha
 document.getElementById('form-trocar-senha').addEventListener('submit', async (e) => {
     e.preventDefault();
     const matricula = document.getElementById('rec-matricula').value;
@@ -148,7 +141,6 @@ document.getElementById('form-trocar-senha').addEventListener('submit', async (e
     }
 });
 
-// Abre o painel principal após o login
 function mostrarPainel(nomeTecnico) {
     document.getElementById('tela-login').classList.add('oculto');
     document.getElementById('painel-principal').classList.remove('oculto');
@@ -165,7 +157,6 @@ function fazerLogout() {
     location.reload();
 }
 
-// Navegação entre abas
 function mudarAba(idAba, botaoClicado) {
     document.querySelectorAll('.aba-conteudo').forEach(aba => aba.classList.add('oculto'));
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('ativo'));
@@ -186,7 +177,7 @@ async function carregarFuncionarios() {
 
         listaFuncionariosCache = await res.json();
         renderizarTabelaFuncionarios(listaFuncionariosCache);
-        renderizarSelectFuncionarios(listaFuncionariosCache);
+        atualizarDatalistFuncionarios(listaFuncionariosCache);
     } catch (error) {
         console.error('Erro ao carregar funcionários:', error);
     }
@@ -199,7 +190,7 @@ function renderizarTabelaFuncionarios(lista) {
     lista.forEach(func => {
         tbody.innerHTML += `
             <tr>
-                <td><span class="badge bg-dark">${func.matricula}</span></td>
+                <td><span class="badge bg-dark">${func.matricula || 'S/N'}</span></td>
                 <td><strong>${func.nome}</strong></td>
                 <td>${func.funcao || '-'}</td>
                 <td>${func.setor}</td>
@@ -209,39 +200,24 @@ function renderizarTabelaFuncionarios(lista) {
     });
 }
 
-function renderizarSelectFuncionarios(lista) {
-    const selectMov = document.getElementById('mov-funcionario');
-    selectMov.innerHTML = '<option value="">Selecione o funcionário...</option>';
-
+function atualizarDatalistFuncionarios(lista) {
+    const datalist = document.getElementById('datalist-funcionarios');
+    datalist.innerHTML = '';
     lista.forEach(func => {
-        selectMov.innerHTML += `
-            <option value="${func._id}">${func.matricula} - ${func.nome} (${func.setor})</option>
-        `;
+        const mat = func.matricula || 'S/N';
+        datalist.innerHTML += `<option value="${mat} - ${func.nome} (${func.setor})"></option>`;
     });
 }
 
-// Filtro de pesquisa na aba de Movimentação
-function filtrarSelectFuncionarios() {
-    const termo = document.getElementById('busca-mov-func').value.toLowerCase();
-    const filtrados = listaFuncionariosCache.filter(f =>
-        f.nome.toLowerCase().includes(termo) || f.matricula.toLowerCase().includes(termo)
-    );
-    renderizarSelectFuncionarios(filtrados);
-    if (filtrados.length === 1) {
-        document.getElementById('mov-funcionario').value = filtrados[0]._id;
-    }
-}
-
-// Filtro de pesquisa na tabela da aba Funcionários
 function filtrarTabelaFuncionarios() {
     const termo = document.getElementById('filtro-tabela-func').value.toLowerCase();
     const filtrados = listaFuncionariosCache.filter(f =>
-        f.nome.toLowerCase().includes(termo) || f.matricula.toLowerCase().includes(termo)
+        f.nome.toLowerCase().includes(termo) ||
+        (f.matricula && f.matricula.toLowerCase().includes(termo))
     );
     renderizarTabelaFuncionarios(filtrados);
 }
 
-// Cadastro de Funcionário (sem matrícula manual — o sistema gera 00001)
 document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
@@ -275,7 +251,7 @@ async function carregarEpis() {
         listaEpisCache = await res.json();
 
         renderizarTabelaEpis(listaEpisCache);
-        renderizarSelectEpis(listaEpisCache);
+        atualizarDatalistEpis(listaEpisCache);
     } catch (error) {
         console.error('Erro ao carregar EPIs:', error);
     }
@@ -308,33 +284,13 @@ function renderizarTabelaEpis(lista) {
     });
 }
 
-function renderizarSelectEpis(lista) {
-    const selectMov = document.getElementById('mov-epi');
-    const selectDev = document.getElementById('mov-epi-devolucao');
-
-    selectMov.innerHTML = '<option value="">Selecione o EPI...</option>';
-    selectDev.innerHTML = '<option value="">Selecione o EPI devolvido...</option>';
-
+function atualizarDatalistEpis(lista) {
+    const datalist = document.getElementById('datalist-epis');
+    datalist.innerHTML = '';
     lista.forEach(epi => {
-        const prefixo = epi.codigo ? `${epi.codigo} - ` : '';
-        const textoOpcao = `${prefixo}${epi.nome} (CA: ${epi.ca}) - Disp: ${epi.quantidadeEstoque}`;
-
-        selectMov.innerHTML += `<option value="${epi._id}">${textoOpcao}</option>`;
-        selectDev.innerHTML += `<option value="${epi._id}">${textoOpcao}</option>`;
+        const cod = epi.codigo || '00000';
+        datalist.innerHTML += `<option value="${cod} - ${epi.nome} (CA: ${epi.ca}) - Disp: ${epi.quantidadeEstoque}"></option>`;
     });
-}
-
-function filtrarSelectEpis() {
-    const termo = document.getElementById('busca-mov-epi').value.toLowerCase();
-    const filtrados = listaEpisCache.filter(e =>
-        e.nome.toLowerCase().includes(termo) ||
-        (e.codigo && e.codigo.toLowerCase().includes(termo)) ||
-        e.ca.toLowerCase().includes(termo)
-    );
-    renderizarSelectEpis(filtrados);
-    if (filtrados.length === 1) {
-        document.getElementById('mov-epi').value = filtrados[0]._id;
-    }
 }
 
 function filtrarTabelaEpis() {
@@ -391,27 +347,123 @@ async function reporEstoque(epiId, nomeEpi) {
 }
 
 // ============================================================================
-// 5. MOVIMENTAÇÃO: ENTREGA, DEVOLUÇÃO E DEVOLUÇÃO/ENTREGA SIMULTÂNEA
+// 5. SELEÇÃO POR ENTER E MOVIMENTAÇÃO (ENTREGA / DEVOLUÇÃO / TROCA)
 // ============================================================================
-function alternarCamposOperacao() {
-    const tipo = document.getElementById('mov-tipo').value;
+function selecionarTipoOperacao(tipo, botaoClicado) {
+    document.getElementById('mov-tipo').value = tipo;
+
+    document.querySelectorAll('#aba-movimentacao .btn-group .btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    botaoClicado.classList.add('active');
+
     const blocoDev = document.getElementById('bloco-devolucao-simultanea');
     const tituloPrincipal = document.getElementById('titulo-epi-principal');
     const labelQtd = document.getElementById('label-qtd-principal');
-    const selectDev = document.getElementById('mov-epi-devolucao');
+    const inputDev = document.getElementById('busca-mov-epi-dev');
 
     if (tipo === 'DEVOLUCAO_ENTREGA') {
         blocoDev.classList.remove('oculto');
-        selectDev.setAttribute('required', 'true');
+        inputDev.setAttribute('required', 'true');
         tituloPrincipal.innerHTML = '<i class="bi bi-box-arrow-up-right me-1"></i> 2. Item Entregue ao Funcionário';
         labelQtd.textContent = 'Qtd Entregue';
     } else {
         blocoDev.classList.add('oculto');
-        selectDev.removeAttribute('required');
+        inputDev.removeAttribute('required');
         tituloPrincipal.innerHTML = '<i class="bi bi-shield-check me-1"></i> Equipamento (EPI)';
         labelQtd.textContent = 'Quantidade';
     }
 }
+
+function resolverSelecaoFuncionario(textoDigitado) {
+    const termo = textoDigitado.trim().toLowerCase();
+    if (!termo) return;
+
+    let encontrado = listaFuncionariosCache.find(f =>
+        f.matricula && (f.matricula.toLowerCase() === termo || termo.startsWith(f.matricula.toLowerCase() + ' -'))
+    );
+    if (!encontrado) {
+        encontrado = listaFuncionariosCache.find(f => f.nome.toLowerCase().includes(termo));
+    }
+
+    if (encontrado) {
+        document.getElementById('mov-funcionario').value = encontrado._id;
+        document.getElementById('busca-mov-func').value = `${encontrado.matricula} - ${encontrado.nome} (${encontrado.setor})`;
+        const badge = document.getElementById('badge-func-selecionado');
+        badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> Selecionado: ${encontrado.matricula} - ${encontrado.nome} (${encontrado.funcao || encontrado.setor})`;
+        badge.classList.remove('oculto');
+    }
+}
+
+function resolverSelecaoEpi(textoDigitado, tipoCampo) {
+    const termo = textoDigitado.trim().toLowerCase();
+    if (!termo) return;
+
+    let encontrado = listaEpisCache.find(e =>
+        e.codigo && (e.codigo.toLowerCase() === termo || termo.startsWith(e.codigo.toLowerCase() + ' -'))
+    );
+    if (!encontrado) {
+        encontrado = listaEpisCache.find(e => e.nome.toLowerCase().includes(termo) || e.ca.toLowerCase() === termo);
+    }
+
+    if (encontrado) {
+        const cod = encontrado.codigo || '00000';
+        const textoCompleto = `${cod} - ${encontrado.nome} (CA: ${encontrado.ca}) - Disp: ${encontrado.quantidadeEstoque}`;
+
+        if (tipoCampo === 'dev') {
+            document.getElementById('mov-epi-devolucao').value = encontrado._id;
+            document.getElementById('busca-mov-epi-dev').value = textoCompleto;
+            const badge = document.getElementById('badge-epi-dev-selecionado');
+            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> Devolvendo: [${cod}] ${encontrado.nome}`;
+            badge.classList.remove('oculto');
+        } else {
+            document.getElementById('mov-epi').value = encontrado._id;
+            document.getElementById('busca-mov-epi').value = textoCompleto;
+            const badge = document.getElementById('badge-epi-selecionado');
+            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> Selecionado: [${cod}] ${encontrado.nome} (Saldo: ${encontrado.quantidadeEstoque})`;
+            badge.classList.remove('oculto');
+        }
+    }
+}
+
+function limparSelecao(alvo) {
+    if (alvo === 'func') {
+        document.getElementById('mov-funcionario').value = '';
+        document.getElementById('busca-mov-func').value = '';
+        document.getElementById('badge-func-selecionado').classList.add('oculto');
+        document.getElementById('busca-mov-func').focus();
+    } else if (alvo === 'epi-dev') {
+        document.getElementById('mov-epi-devolucao').value = '';
+        document.getElementById('busca-mov-epi-dev').value = '';
+        document.getElementById('badge-epi-dev-selecionado').classList.add('oculto');
+        document.getElementById('busca-mov-epi-dev').focus();
+    } else {
+        document.getElementById('mov-epi').value = '';
+        document.getElementById('busca-mov-epi').value = '';
+        document.getElementById('badge-epi-selecionado').classList.add('oculto');
+        document.getElementById('busca-mov-epi').focus();
+    }
+}
+
+['busca-mov-func', 'busca-mov-epi-dev', 'busca-mov-epi'].forEach(idInput => {
+    const el = document.getElementById(idInput);
+    if (!el) return;
+
+    el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (idInput === 'busca-mov-func') resolverSelecaoFuncionario(el.value);
+            if (idInput === 'busca-mov-epi-dev') resolverSelecaoEpi(el.value, 'dev');
+            if (idInput === 'busca-mov-epi') resolverSelecaoEpi(el.value, 'principal');
+        }
+    });
+
+    el.addEventListener('change', () => {
+        if (idInput === 'busca-mov-func') resolverSelecaoFuncionario(el.value);
+        if (idInput === 'busca-mov-epi-dev') resolverSelecaoEpi(el.value, 'dev');
+        if (idInput === 'busca-mov-epi') resolverSelecaoEpi(el.value, 'principal');
+    });
+});
 
 function verificarMotivoOutro() {
     const motivo = document.getElementById('mov-motivo-select').value;
@@ -432,7 +484,24 @@ function verificarMotivoOutro() {
 document.getElementById('form-movimentacao').addEventListener('submit', async (e) => {
     e.preventDefault();
 
+    resolverSelecaoFuncionario(document.getElementById('busca-mov-func').value);
+    resolverSelecaoEpi(document.getElementById('busca-mov-epi').value, 'principal');
+
     const tipo = document.getElementById('mov-tipo').value;
+    if (tipo === 'DEVOLUCAO_ENTREGA') {
+        resolverSelecaoEpi(document.getElementById('busca-mov-epi-dev').value, 'dev');
+    }
+
+    const funcionarioId = document.getElementById('mov-funcionario').value;
+    const epiId = document.getElementById('mov-epi').value;
+    const epiDevolucaoId = document.getElementById('mov-epi-devolucao').value;
+
+    if (!funcionarioId) return alert('Selecione um funcionário válido da lista!');
+    if (!epiId) return alert('Selecione um EPI válido da lista!');
+    if (tipo === 'DEVOLUCAO_ENTREGA' && !epiDevolucaoId) {
+        return alert('Selecione um EPI válido para devolução!');
+    }
+
     const motivoSelect = document.getElementById('mov-motivo-select').value;
     const textoOutro = document.getElementById('mov-observacao-texto').value.trim();
 
@@ -445,10 +514,10 @@ document.getElementById('form-movimentacao').addEventListener('submit', async (e
 
     const payload = {
         tipo,
-        funcionarioId: document.getElementById('mov-funcionario').value,
-        epiId: document.getElementById('mov-epi').value,
+        funcionarioId,
+        epiId,
         quantidade: Number(document.getElementById('mov-quantidade').value),
-        epiDevolucaoId: document.getElementById('mov-epi-devolucao').value,
+        epiDevolucaoId,
         quantidadeDevolucao: Number(document.getElementById('mov-qtd-devolucao').value),
         observacao: observacaoFinal
     };
@@ -463,9 +532,11 @@ document.getElementById('form-movimentacao').addEventListener('submit', async (e
     if (res.ok) {
         alert(dados.mensagem || 'Movimentação registrada!');
         e.target.reset();
-        alternarCamposOperacao();
+        limparSelecao('func');
+        limparSelecao('epi-dev');
+        limparSelecao('epi');
+        selecionarTipoOperacao('ENTREGA', document.querySelector('#aba-movimentacao .btn-group .btn'));
         verificarMotivoOutro();
-        renderizarSelectFuncionarios(listaFuncionariosCache);
         carregarEpis();
         carregarRelatorio();
     } else {

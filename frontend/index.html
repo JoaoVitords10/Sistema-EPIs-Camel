@@ -5,26 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Controle de EPIs - Camel</title>
     
-    <!--Boodstrap 5/ Icons e CSS -->
+    <!-- Bootstrap 5 / Icons e CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     <!-- CSS personalizado -->
-     <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/style.css">
     <link rel="icon" type="image/png" href="./img/logoSite2.webp">
 </head>
 <body> 
 
-  <!--TELA 1: LOGIN DO TÉCNICO DE SEGURANÇA-->  
+  <!-- ================================================================== -->
+  <!-- TELA 1: LOGIN DO TÉCNICO DE SEGURANÇA                              -->
+  <!-- ================================================================== -->  
     <div id="tela-login" class="login-container">
         <div class="login-card">
             <div class="text-center">
-            <img src="./img/logoSite.webp" alt="logoSite" class="logo-login" onerror="this.style.display='none'">
-            <h4 class="fw-blod" style="color: var(--cor-primaria);">SESMT - Controle de EPIs</h4>
-            <p class="text-muted small mb-4">Acesso restrito aos Técnicos de Segurança</p>
+                <img src="./img/logoSite.webp" alt="logoSite" class="logo-login" onerror="this.style.display='none'">
+                <h4 class="fw-bold" style="color: var(--cor-primaria);">SESMT - Controle de EPIs</h4>
+                <p class="text-muted small mb-4">Acesso restrito aos Técnicos de Segurança</p>
             </div>
 
-            <!--SUB-TELA B: FORMULÁRIO DE TROCA / REDEFINIÇÃO DE SENHA-->
+            <!-- SUB-TELA A: FORMULÁRIO DE LOGIN -->
             <div id="box-login">
                 <form id="form-login">
                     <div class="mb-3">
@@ -39,7 +41,7 @@
                         <label for="login-senha" class="form-label fw-semibold">Senha</label>
                         <div class="input-group">
                             <span class="input-group-text"><i class="bi bi-lock"></i></span>
-                            <input type="password" class="form-control" id="login-senha" placeholder="Digite sua senha" required>
+                            <input type="password" class="form-control" id="login-senha" autocomplete="new-password" placeholder="Digite sua senha" required>
                             <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('login-senha', this)">
                                 <i class="bi bi-eye"></i>
                             </button>
@@ -76,7 +78,7 @@
                     <div class="mb-2">
                         <label for="rec-nova-senha" class="form-label fw-semibold small">Nova Senha</label>
                         <div class="input-group input-group-sm">
-                            <input type="password" class="form-control" id="rec-nova-senha" placeholder="Mínimo 4 caracteres" minlength="4" required>
+                            <input type="password" class="form-control" id="rec-nova-senha" autocomplete="new-password" placeholder="Mínimo 4 caracteres" minlength="4" required>
                             <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('rec-nova-senha', this)">
                                 <i class="bi bi-eye"></i>
                             </button>
@@ -85,7 +87,7 @@
 
                     <div class="mb-3">
                         <label for="rec-confirma-senha" class="form-label fw-semibold small">Confirmar Nova Senha</label>
-                        <input type="password" class="form-control form-control-sm" id="rec-confirma-senha" placeholder="Repita a nova senha" minlength="4" required>
+                        <input type="password" class="form-control form-control-sm" id="rec-confirma-senha" autocomplete="new-password" placeholder="Repita a nova senha" minlength="4" required>
                     </div>
 
                     <button type="submit" class="btn btn-danger w-100 py-2 fw-semibold">
@@ -104,7 +106,9 @@
         </div>
     </div>
 
+    <!-- ================================================================== -->
     <!-- TELA 2: PAINEL PRINCIPAL (SÓ APARECE APÓS O LOGIN)                 -->
+    <!-- ================================================================== -->
     <div id="painel-principal" class="oculto">
         
         <!-- Barra de Navegação -->
@@ -139,10 +143,12 @@
 
         <main class="container py-4">
 
+            <!-- ========================================================== -->
             <!-- ABA 1: REGISTRAR ENTREGA, DEVOLUÇÃO OU TROCA SIMULTÂNEA    -->
+            <!-- ========================================================== -->
             <section id="aba-movimentacao" class="aba-conteudo">
                 <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white border-bottom py-3">
+                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                         <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
                             <i class="bi bi-clipboard-check me-2"></i>Registrar Movimentação de EPI
                         </h5>
@@ -150,31 +156,48 @@
                     <div class="card-body p-4">
                         <form id="form-movimentacao">
                             <div class="row g-3">
-                                <!-- Tipo de Operação -->
-                                <div class="col-md-5">
-                                    <label for="mov-tipo" class="form-label fw-bold">Tipo de Operação</label>
-                                    <select id="mov-tipo" class="form-select border-primary" onchange="alternarCamposOperacao()" required>
-                                        <option value="ENTREGA">ENTREGA (Saída do Estoque)</option>
-                                        <option value="DEVOLUCAO">DEVOLUÇÃO (Retorno ao Estoque)</option>
-                                        <option value="DEVOLUCAO_ENTREGA">DEVOLUÇÃO / ENTREGA (Troca Simultânea)</option>
-                                    </select>
-                                </div>
-
-                                <!-- Pesquisa + Seleção de Funcionário -->
-                                <div class="col-md-7">
-                                    <label for="mov-funcionario" class="form-label fw-bold">Funcionário</label>
-                                    <div class="input-group mb-1">
-                                        <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
-                                        <input type="text" id="busca-mov-func" class="form-control form-control-sm" 
-                                               placeholder="Filtrar funcionário por nome ou matrícula (ex: 00001)..." 
-                                               oninput="filtrarSelectFuncionarios()">
+                                
+                                <!-- 1. TIPO DE OPERAÇÃO COMPACTO (BOTÕES SEGMENTADOS) -->
+                                <div class="col-12">
+                                    <label class="form-label fw-bold d-block">Tipo de Operação</label>
+                                    <input type="hidden" id="mov-tipo" value="ENTREGA">
+                                    <div class="btn-group w-100" role="group">
+                                        <button type="button" class="btn btn-outline-primary active fw-semibold py-2" 
+                                                onclick="selecionarTipoOperacao('ENTREGA', this)">
+                                            <i class="bi bi-box-arrow-up-right me-1"></i> Entrega (Saída)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-success fw-semibold py-2" 
+                                                onclick="selecionarTipoOperacao('DEVOLUCAO', this)">
+                                            <i class="bi bi-box-arrow-in-down me-1"></i> Devolução (Retorno)
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger fw-semibold py-2" 
+                                                onclick="selecionarTipoOperacao('DEVOLUCAO_ENTREGA', this)">
+                                            <i class="bi bi-arrow-left-right me-1"></i> Devolução / Entrega (Troca)
+                                        </button>
                                     </div>
-                                    <select id="mov-funcionario" class="form-select" required>
-                                        <option value="">Carregando funcionários...</option>
-                                    </select>
                                 </div>
 
-                                <!-- BLOCO DE DEVOLUÇÃO (Aparece apenas em DEVOLUCAO_ENTREGA) -->
+                                <!-- 2. FUNCIONÁRIO (BUSCA INTELIGENTE + ENTER SELECIONA) -->
+                                <div class="col-12">
+                                    <label for="busca-mov-func" class="form-label fw-bold">
+                                        Funcionário <span class="text-muted fw-normal small">(Digite matrícula ou nome e aperte Enter)</span>
+                                    </label>
+                                    <input type="hidden" id="mov-funcionario" required>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                        <input type="text" id="busca-mov-func" class="form-control" 
+                                               list="datalist-funcionarios"
+                                               placeholder="Ex: 00001 ou Carlos Silva..." 
+                                               autocomplete="off" required>
+                                        <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('func')" title="Limpar">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+                                    <datalist id="datalist-funcionarios"></datalist>
+                                    <div id="badge-func-selecionado" class="mt-1 small fw-bold text-success oculto"></div>
+                                </div>
+
+                                <!-- 3. BLOCO DE DEVOLUÇÃO (Aparece apenas em DEVOLUCAO_ENTREGA) -->
                                 <div id="bloco-devolucao-simultanea" class="col-12 oculto">
                                     <div class="p-3 rounded border border-success bg-success bg-opacity-10">
                                         <h6 class="fw-bold text-success mb-2">
@@ -182,10 +205,18 @@
                                         </h6>
                                         <div class="row g-2">
                                             <div class="col-md-9">
-                                                <label class="form-label small fw-semibold">EPI Devolvido</label>
-                                                <select id="mov-epi-devolucao" class="form-select">
-                                                    <option value="">Selecione o EPI devolvido...</option>
-                                                </select>
+                                                <label class="form-label small fw-semibold">Código ou Nome do EPI Devolvido (Aperte Enter)</label>
+                                                <input type="hidden" id="mov-epi-devolucao">
+                                                <div class="input-group">
+                                                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                                    <input type="text" id="busca-mov-epi-dev" class="form-control" 
+                                                           list="datalist-epis"
+                                                           placeholder="Ex: 00001 ou Luva..." autocomplete="off">
+                                                    <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi-dev')">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
+                                                </div>
+                                                <div id="badge-epi-dev-selecionado" class="mt-1 small fw-bold text-success oculto"></div>
                                             </div>
                                             <div class="col-md-3">
                                                 <label class="form-label small fw-semibold">Qtd Devolvida</label>
@@ -195,7 +226,7 @@
                                     </div>
                                 </div>
 
-                                <!-- BLOCO PRINCIPAL DE EPI (Entrega ou Devolução simples) -->
+                                <!-- 4. BLOCO PRINCIPAL DE EPI (Entrega ou Devolução simples) -->
                                 <div class="col-12">
                                     <div id="box-epi-principal" class="p-3 rounded border bg-light">
                                         <h6 id="titulo-epi-principal" class="fw-bold mb-2" style="color: var(--cor-primaria);">
@@ -203,16 +234,19 @@
                                         </h6>
                                         <div class="row g-2">
                                             <div class="col-md-9">
-                                                <label class="form-label small fw-semibold">Pesquisar e Selecionar EPI</label>
-                                                <div class="input-group input-group-sm mb-1">
-                                                    <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                                <label class="form-label small fw-semibold">Código ou Nome do EPI (Aperte Enter para selecionar)</label>
+                                                <input type="hidden" id="mov-epi" required>
+                                                <div class="input-group">
+                                                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                                                     <input type="text" id="busca-mov-epi" class="form-control" 
-                                                           placeholder="Buscar EPI por nome ou código (ex: 00001, luva)..." 
-                                                           oninput="filtrarSelectEpis()">
+                                                           list="datalist-epis"
+                                                           placeholder="Ex: 00002 ou Bota de PVC..." autocomplete="off" required>
+                                                    <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi')">
+                                                        <i class="bi bi-x-lg"></i>
+                                                    </button>
                                                 </div>
-                                                <select id="mov-epi" class="form-select" required>
-                                                    <option value="">Carregando EPIs...</option>
-                                                </select>
+                                                <datalist id="datalist-epis"></datalist>
+                                                <div id="badge-epi-selecionado" class="mt-1 small fw-bold text-primary oculto"></div>
                                             </div>
                                             <div class="col-md-3">
                                                 <label id="label-qtd-principal" class="form-label small fw-semibold">Quantidade</label>
@@ -222,7 +256,7 @@
                                     </div>
                                 </div>
 
-                                <!-- MOTIVO / OBSERVAÇÃO PADRONIZADA -->
+                                <!-- 5. MOTIVO / OBSERVAÇÃO PADRONIZADA -->
                                 <div class="col-md-6">
                                     <label for="mov-motivo-select" class="form-label fw-bold">Motivo / Estado do EPI</label>
                                     <select id="mov-motivo-select" class="form-select" onchange="verificarMotivoOutro()" required>
@@ -254,7 +288,9 @@
                 </div>
             </section>
 
+            <!-- ========================================================== -->
             <!-- ABA 2: CONTROLE DE ESTOQUE DE EPIs                         -->
+            <!-- ========================================================== -->
             <section id="aba-estoque" class="aba-conteudo oculto">
                 <div class="card shadow-sm border-0 mb-4">
                     <div class="card-header bg-white py-3">
@@ -314,7 +350,9 @@
                 </div>
             </section>
 
+            <!-- ========================================================== -->
             <!-- ABA 3: CADASTRO DE FUNCIONÁRIOS (MATRÍCULA AUTOMÁTICA)     -->
+            <!-- ========================================================== -->
             <section id="aba-funcionarios" class="aba-conteudo oculto">
                 <div class="card shadow-sm border-0 mb-4">
                     <div class="card-header bg-white py-3">
@@ -371,7 +409,9 @@
                 </div>
             </section>
 
+            <!-- ========================================================== -->
             <!-- ABA 4: RELATÓRIO MENSAL COMPLETO (COM OBSERVAÇÕES)         -->
+            <!-- ========================================================== -->
             <section id="aba-relatorio" class="aba-conteudo oculto">
                 <div class="card shadow-sm border-0 mb-4 no-print">
                     <div class="card-body d-flex gap-3 align-items-end flex-wrap">
@@ -440,7 +480,7 @@
         </main>
     </div>
 
-         <script src="[https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js](https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js)"></script>
-         <script src="./js/app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="./js/app.js"></script>
 </body>
 </html>
