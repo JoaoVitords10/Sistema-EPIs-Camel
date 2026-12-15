@@ -148,7 +148,7 @@ function mostrarPainel(nomeTecnico) {
 
     carregarFuncionarios();
     carregarEpis();
-    carregarRelatorio();
+    // Não carrega o relatório automaticamente para mantê-lo oculto até ser solicitado
 }
 
 function fazerLogout() {
@@ -164,7 +164,10 @@ function mudarAba(idAba, botaoClicado) {
     document.getElementById(idAba).classList.remove('oculto');
     botaoClicado.classList.add('ativo');
 
-    if (idAba === 'aba-relatorio') carregarRelatorio();
+    // Ao entrar na aba de relatórios, garante que ela comece limpa/arquivada até clicar em Gerar
+    if (idAba === 'aba-relatorio') {
+        fecharRelatorio();
+    }
 }
 
 // ============================================================================
@@ -547,25 +550,50 @@ document.getElementById('form-movimentacao').addEventListener('submit', async (e
 // ============================================================================
 // 6. RELATÓRIO MENSAL COMPLETO (COM OBSERVAÇÃO / MOTIVO)
 // ============================================================================
+let dadosRelatorioAtual = []; // Guarda os dados gerados para exportar para Excel
+
+function fecharRelatorio() {
+    document.getElementById('card-resultado-relatorio').classList.add('oculto');
+    document.getElementById('btn-exportar-excel').classList.add('oculto');
+    document.getElementById('btn-imprimir-pdf').classList.add('oculto');
+    dadosRelatorioAtual = [];
+}
+
 async function carregarRelatorio() {
+    const dia = document.getElementById('rel-dia').value;
     const mes = document.getElementById('rel-mes').value;
     const ano = document.getElementById('rel-ano').value;
 
-    document.getElementById('relatorio-periodo').textContent = `Período: ${String(mes).padStart(2, '0')}/${ano}`;
+    const mesFormatado = String(mes).padStart(2, '0');
+    const diaFormatado = dia ? `${String(dia).padStart(2, '0')}/` : '';
+    document.getElementById('relatorio-periodo').textContent = `Período: ${diaFormatado}${mesFormatado}/${ano}`;
 
     try {
-        const res = await fetch(`${API_URL}/relatorios?mes=${mes}&ano=${ano}`, {
+        const res = await fetch(`${API_URL}/relatorios?dia=${dia}&mes=${mes}&ano=${ano}`, {
             headers: getHeaders()
         });
         const registros = await res.json();
+        dadosRelatorioAtual = registros;
+
         const tbody = document.getElementById('tabela-relatorio');
+        const cardResultado = document.getElementById('card-resultado-relatorio');
+        const btnExcel = document.getElementById('btn-exportar-excel');
+        const btnPdf = document.getElementById('btn-imprimir-pdf');
 
         tbody.innerHTML = '';
 
+        // Revela o cartão do relatório apenas agora que foi solicitado
+        cardResultado.classList.remove('oculto');
+        btnPdf.classList.remove('oculto');
+
         if (registros.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center">Nenhuma movimentação registrada neste mês.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-3">Nenhuma movimentação registrada para este período.</td></tr>';
+            btnExcel.classList.add('oculto'); // Esconde botão de Excel se não houver dados
             return;
         }
+
+        // Mostra botão de Excel quando há registros
+        btnExcel.classList.remove('oculto');
 
         registros.forEach(item => {
             const dataFormatada = new Date(item.dataHora).toLocaleString('pt-BR');
@@ -588,5 +616,48 @@ async function carregarRelatorio() {
         });
     } catch (error) {
         console.error('Erro ao gerar relatório:', error);
+        alert('Erro ao buscar dados do relatório.');
     }
+}
+
+// Exporta os registros filtrados para um arquivo Excel (.xlsx) real
+function exportarRelatorioExcel() {
+    if (!dadosRelatorioAtual || dadosRelatorioAtual.length === 0) {
+        return alert('Gere um relatório com dados antes de exportar.');
+    }
+
+    // Monta as linhas limpas para a planilha Excel
+    const linhasPlanilha = dadosRelatorioAtual.map(item => ({
+        'Data e Hora': new Date(item.dataHora).toLocaleString('pt-BR'),
+        'Matrícula': item.funcionarioId?.matricula || '-',
+        'Funcionário': item.funcionarioId?.nome || 'Removido',
+        'Setor': item.funcionarioId?.setor || '-',
+        'Operação': item.tipo,
+        'Código EPI': item.epiId?.codigo || '-',
+        'Equipamento (EPI)': item.epiId?.nome || 'EPI Removido',
+        'C.A.': item.epiId?.ca || '-',
+        'Quantidade': item.quantidade,
+        'Observação / Motivo': item.observacao || '-',
+        'Técnico Responsável': item.tecnicoId?.nome || '-'
+    }));
+
+    // Cria a pasta de trabalho e a aba usando SheetJS
+    const worksheet = XLSX.utils.json_to_sheet(linhasPlanilha);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Movimentações EPI');
+
+    // Ajusta largura automática das colunas no Excel
+    worksheet['!cols'] = [
+        { wch: 20 }, { wch: 12 }, { wch: 28 }, { wch: 18 },
+        { wch: 14 }, { wch: 12 }, { wch: 32 }, { wch: 10 },
+        { wch: 12 }, { wch: 35 }, { wch: 20 }
+    ];
+
+    // Define nome do arquivo com a data filtrada
+    const dia = document.getElementById('rel-dia').value;
+    const mes = String(document.getElementById('rel-mes').value).padStart(2, '0');
+    const ano = document.getElementById('rel-ano').value;
+    const sufixoData = dia ? `${String(dia).padStart(2, '0')}-${mes}-${ano}` : `${mes}-${ano}`;
+
+    XLSX.writeFile(workbook, `Relatorio_EPIs_Camel_${sufixoData}.xlsx`);
 }
