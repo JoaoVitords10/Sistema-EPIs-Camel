@@ -401,74 +401,136 @@
             </section>
 
             <!-- ========================================================== -->
-            <!-- ABA 3: CADASTRO DE FUNCIONÁRIOS (MATRÍCULA AUTOMÁTICA)     -->
+          <!-- ABA 3: CADASTRO DE FUNCIONÁRIOS E EQUIPE SESMT             -->
             <!-- ========================================================== -->
             <section id="aba-funcionarios" class="aba-conteudo oculto">
+                
+                <!-- CARTÃO 1: FORMULÁRIO DE CADASTRO -->
                 <div class="card shadow-sm border-0 mb-4">
-                    <div class="card-header bg-white py-3">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
-                            Cadastrar Novo Funcionário 
-                            <span class="badge bg-secondary ms-2">Matrícula automática de 1 a 100 (0 = ADMIN)</span>
+                            <i class="bi bi-person-plus-fill me-2"></i>Cadastrar Novo Colaborador
                         </h5>
+                        <span class="badge bg-dark px-3 py-2">
+                            <i class="bi bi-hash me-1"></i> Matrícula automática de 1 a 100 (0 = ADMIN)
+                        </span>
                     </div>
-                    <div class="card-body">
+                    <div class="card-body p-4">
                         <form id="form-funcionario" class="row g-3">
                             <div class="col-md-4">
                                 <label for="func-nome" class="form-label fw-semibold">Nome Completo</label>
-                                <input type="text" id="func-nome" class="form-control" placeholder="Ex: Maria Souza" required>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
+                                    <input type="text" id="func-nome" class="form-control" placeholder="Ex: Maria Souza" required>
+                                </div>
                             </div>
                             <div class="col-md-3">
                                 <label for="func-funcao" class="form-label fw-semibold">Função</label>
-                                <input type="text" id="func-funcao" class="form-control" placeholder="Ex: Técnico de Segurança" required>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-briefcase"></i></span>
+                                    <input type="text" id="func-funcao" class="form-control" placeholder="Ex: Pedreiro / Técnico" required>
+                                </div>
                             </div>
                             <div class="col-md-2">
                                 <label for="func-setor" class="form-label fw-semibold">Setor</label>
-                                <input type="text" id="func-setor" class="form-control" placeholder="Ex: SESMT" required>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light"><i class="bi bi-building"></i></span>
+                                    <input type="text" id="func-setor" class="form-control" placeholder="Ex: Obra / SESMT" required>
+                                </div>
                             </div>
                             <div class="col-md-3">
                                 <label for="func-cargo" class="form-label fw-semibold">Perfil de Acesso</label>
-                                <select id="func-cargo" class="form-select border-primary" required>
-                                    <option value="FUNCIONARIO">Funcionário (Apenas recebe EPI)</option>
+                                <select id="func-cargo" class="form-select border-primary fw-semibold" required>
+                                    <option value="FUNCIONARIO">Funcionário (Recebe EPI)</option>
                                     <option value="TECNICO">Técnico (Acesso ao Sistema)</option>
                                 </select>
                             </div>
-                            <div class="col-12 text-end">
-                                <button type="submit" class="btn btn-camel">
-                                    <i class="bi bi-person-plus me-1"></i> Salvar Funcionário
+                            <div class="col-12 text-end pt-2">
+                                <button type="submit" class="btn btn-camel px-4 py-2 fw-semibold">
+                                    <i class="bi bi-check-circle me-1"></i> Salvar Cadastro
                                 </button>
                             </div>
                         </form>
                     </div>
                 </div>
 
-                <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">Funcionários Cadastrados</h5>
-                        <div class="input-group" style="max-width: 320px;">
-                            <span class="input-group-text"><i class="bi bi-search"></i></span>
-                            <input type="text" id="filtro-tabela-func" class="form-control form-control-sm" 
+                <!-- BARRA DE CONTROLE: PESQUISA + BOTÃO "FUNCIONÁRIOS CADASTRADOS" -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <button type="button" id="btn-toggle-funcionarios" onclick="alternarVisibilidadeFuncionarios()" 
+                                    class="btn btn-outline-primary fw-bold px-3 py-2">
+                                <i class="bi bi-people-fill me-1"></i> Funcionários Cadastrados 
+                                <span id="contador-funcionarios-comuns" class="badge bg-primary ms-1">0</span>
+                            </button>
+                            <span class="text-muted small">
+                                <i class="bi bi-info-circle me-1"></i> Clique para exibir ou ocultar os funcionários operacionais.
+                            </span>
+                        </div>
+
+                        <!-- Campo de Pesquisa Mantido (Filtra por Nome ou Matrícula) -->
+                        <div class="input-group" style="max-width: 340px;">
+                            <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                            <input type="text" id="filtro-tabela-func" class="form-control" 
                                    placeholder="Pesquisar por matrícula ou nome..." oninput="filtrarTabelaFuncionarios()">
                         </div>
                     </div>
-                    <div class="card-body table-responsive">
-                        <table class="table table-hover align-middle">
+                </div>
+
+                <!-- CARTÃO 2: EQUIPE DE GESTÃO (ADMIN E TÉCNICOS - SEMPRE VISÍVEL) -->
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
+                            <i class="bi bi-shield-lock-fill me-2 text-danger"></i>Equipe SESMT — Técnicos e Administrador
+                        </h5>
+                        <span id="contador-tecnicos" class="badge bg-secondary">0 usuários</span>
+                    </div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Matrícula</th>
+                                    <th class="ps-4">Matrícula</th>
                                     <th>Nome</th>
                                     <th>Função</th>
                                     <th>Setor</th>
                                     <th>Perfil</th>
-                                    <th class="text-center">Ação</th>
+                                    <th class="text-center pe-4">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-tecnicos"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- CARTÃO 3: FUNCIONÁRIOS CADASTRADOS (COMEÇA OCULTO ATÉ CLICAR NO BOTÃO) -->
+                <div id="card-funcionarios-operacionais" class="card shadow-sm border-0 oculto">
+                    <div class="card-header bg-primary bg-opacity-10 py-3 d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0 fw-bold text-primary">
+                            <i class="bi bi-person-badge-fill me-2"></i>Funcionários Cadastrados (Operacional)
+                        </h5>
+                        <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" onclick="alternarVisibilidadeFuncionarios()">
+                            <i class="bi bi-eye-slash me-1"></i> Ocultar Lista
+                        </button>
+                    </div>
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4">Matrícula</th>
+                                    <th>Nome</th>
+                                    <th>Função</th>
+                                    <th>Setor</th>
+                                    <th>Perfil</th>
+                                    <th class="text-center pe-4">Ação</th>
                                 </tr>
                             </thead>
                             <tbody id="tabela-funcionarios"></tbody>
                         </table>
                     </div>
                 </div>
-            </section>
 
-            <!-- ========================================================== -->
+            </section>
+            
             <!-- ABA 4: RELATÓRIO DE MOVIMENTAÇÕES (DESIGN CORPORATIVO PRO) -->
             <!-- ========================================================== -->
             <section id="aba-relatorio" class="aba-conteudo oculto">
@@ -623,8 +685,7 @@
                 </div>
             </section>
         </main>
-
-<!-- RODAPÉ INTERATIVO CAMEL (OCULTO NA IMPRESSÃO DE RELATÓRIOS)        -->
+    
 <!-- RODAPÉ INTERATIVO CAMEL (OCULTO NA IMPRESSÃO DE RELATÓRIOS)        -->
         <!-- ================================================================== -->
         <footer class="footer-camel no-print">

@@ -241,8 +241,31 @@ function mudarAba(idAba, botaoClicado) {
 }
 
 // ============================================================================
-// 3. GESTÃO DE FUNCIONÁRIOS (MATRÍCULA 1..100, PERFIL TÉCNICO E REMOÇÃO)
+// 3. GESTÃO DE FUNCIONÁRIOS (TÉCNICOS VISÍVEIS + FUNCIONÁRIOS SOB DEMANDA)
 // ============================================================================
+let listaFuncionariosVisivel = false;
+
+function alternarVisibilidadeFuncionarios(forcarEstado = null) {
+    const cardOperacional = document.getElementById('card-funcionarios-operacionais');
+    const btnToggle = document.getElementById('btn-toggle-funcionarios');
+
+    if (forcarEstado !== null) {
+        listaFuncionariosVisivel = forcarEstado;
+    } else {
+        listaFuncionariosVisivel = !listaFuncionariosVisivel;
+    }
+
+    if (listaFuncionariosVisivel) {
+        cardOperacional.classList.remove('oculto');
+        btnToggle.classList.remove('btn-outline-primary');
+        btnToggle.classList.add('btn-primary');
+    } else {
+        cardOperacional.classList.add('oculto');
+        btnToggle.classList.remove('btn-primary');
+        btnToggle.classList.add('btn-outline-primary');
+    }
+}
+
 async function carregarFuncionarios() {
     try {
         const res = await fetch(`${API_URL}/funcionarios`, { headers: getHeaders() });
@@ -256,34 +279,68 @@ async function carregarFuncionarios() {
     }
 }
 
+function criarLinhaColaborador(func) {
+    const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
+    const isTecnico = func.cargo === 'TECNICO' || isAdmin;
+
+    const badgeMatricula = isAdmin ? 'bg-danger' : (isTecnico ? 'bg-primary' : 'bg-dark');
+    const badgePerfil = isAdmin
+        ? `<span class="badge bg-danger">ADMIN</span>`
+        : isTecnico
+            ? `<span class="badge bg-primary">TÉCNICO</span>`
+            : `<span class="badge bg-secondary">FUNCIONÁRIO</span>`;
+
+    const botaoAcao = isAdmin
+        ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
+        : `<button class="btn btn-outline-danger btn-sm fw-semibold" onclick="removerFuncionario('${func._id}', '${func.nome}', '${func.matricula}')">
+               <i class="bi bi-person-x me-1"></i> Remover
+           </button>`;
+
+    return `
+        <tr>
+            <td class="ps-4"><span class="badge ${badgeMatricula} px-2 py-1">${func.matricula || 'S/N'}</span></td>
+            <td><strong>${func.nome}</strong></td>
+            <td>${func.funcao || '-'}</td>
+            <td><span class="badge bg-light text-dark border">${func.setor}</span></td>
+            <td>${badgePerfil}</td>
+            <td class="text-center pe-4">${botaoAcao}</td>
+        </tr>
+    `;
+}
+
 function renderizarTabelaFuncionarios(lista) {
-    const tbody = document.getElementById('tabela-funcionarios');
-    tbody.innerHTML = '';
+    const tbodyTecnicos = document.getElementById('tabela-tecnicos');
+    const tbodyFuncionarios = document.getElementById('tabela-funcionarios');
 
-    lista.forEach(func => {
-        const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
-        const badgeMatricula = isAdmin ? 'bg-danger' : 'bg-dark';
-        const badgePerfil = func.cargo === 'TECNICO'
-            ? `<span class="badge bg-primary">TECNICO</span>`
-            : `<span class="badge bg-secondary">FUNCIONARIO</span>`;
+    tbodyTecnicos.innerHTML = '';
+    tbodyFuncionarios.innerHTML = '';
 
-        const botaoAcao = isAdmin
-            ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
-            : `<button class="btn btn-outline-danger btn-sm fw-semibold" onclick="removerFuncionario('${func._id}', '${func.nome}', '${func.matricula}')">
-                   <i class="bi bi-person-x me-1"></i> Remover Funcionário
-               </button>`;
+    const tecnicosEAdmin = lista.filter(f =>
+        f.cargo === 'TECNICO' || f.matricula === '0' || (f.matricula && f.matricula.toUpperCase() === 'ADMIN')
+    );
 
-        tbody.innerHTML += `
-            <tr>
-                <td><span class="badge ${badgeMatricula}">${func.matricula || 'S/N'}</span></td>
-                <td><strong>${func.nome}</strong></td>
-                <td>${func.funcao || '-'}</td>
-                <td>${func.setor}</td>
-                <td>${badgePerfil}</td>
-                <td class="text-center">${botaoAcao}</td>
-            </tr>
-        `;
-    });
+    const funcionariosComuns = lista.filter(f =>
+        f.cargo !== 'TECNICO' && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
+    );
+
+    document.getElementById('contador-tecnicos').textContent = `${tecnicosEAdmin.length} usuário(s)`;
+    document.getElementById('contador-funcionarios-comuns').textContent = funcionariosComuns.length;
+
+    if (tecnicosEAdmin.length === 0) {
+        tbodyTecnicos.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted">Nenhum técnico encontrado.</td></tr>';
+    } else {
+        tecnicosEAdmin.forEach(func => {
+            tbodyTecnicos.innerHTML += criarLinhaColaborador(func);
+        });
+    }
+
+    if (funcionariosComuns.length === 0) {
+        tbodyFuncionarios.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted">Nenhum funcionário operacional encontrado.</td></tr>';
+    } else {
+        funcionariosComuns.forEach(func => {
+            tbodyFuncionarios.innerHTML += criarLinhaColaborador(func);
+        });
+    }
 }
 
 async function removerFuncionario(id, nome, matricula) {
@@ -298,14 +355,14 @@ async function removerFuncionario(id, nome, matricula) {
 
         const dados = await res.json();
         if (res.ok) {
-            alert(dados.mensagem || 'Funcionário removido com sucesso!');
+            alert(dados.mensagem || 'Cadastro removido com sucesso!');
             carregarFuncionarios();
         } else {
-            alert(dados.erro || 'Não foi possível remover o funcionário.');
+            alert(dados.erro || 'Não foi possível remover o cadastro.');
         }
     } catch (error) {
         console.error('Erro ao remover funcionário:', error);
-        alert('Erro de conexão ao tentar remover funcionário.');
+        alert('Erro de conexão ao tentar remover cadastro.');
     }
 }
 
@@ -319,12 +376,23 @@ function atualizarDatalistFuncionarios(lista) {
 }
 
 function filtrarTabelaFuncionarios() {
-    const termo = document.getElementById('filtro-tabela-func').value.toLowerCase();
+    const termo = document.getElementById('filtro-tabela-func').value.trim().toLowerCase();
     const filtrados = listaFuncionariosCache.filter(f =>
         f.nome.toLowerCase().includes(termo) ||
         (f.matricula && f.matricula.toLowerCase().includes(termo))
     );
+
     renderizarTabelaFuncionarios(filtrados);
+
+    // Se o usuário pesquisou algo e há resultados na lista de funcionários, expande automaticamente
+    if (termo.length > 0) {
+        const temFuncionarioComum = filtrados.some(f =>
+            f.cargo !== 'TECNICO' && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
+        );
+        if (temFuncionarioComum) {
+            alternarVisibilidadeFuncionarios(true);
+        }
+    }
 }
 
 document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
@@ -344,8 +412,10 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
 
     const dados = await res.json();
     if (res.ok) {
-        alert(dados.mensagem || 'Funcionário cadastrado com sucesso!');
+        alert(dados.mensagem || 'Cadastro realizado com sucesso!');
         e.target.reset();
+        // Mantém a lista de funcionários operacionais oculta após novo cadastro
+        alternarVisibilidadeFuncionarios(false);
         carregarFuncionarios();
     } else {
         alert(dados.erro);

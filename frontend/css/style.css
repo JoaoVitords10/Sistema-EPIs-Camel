@@ -604,3 +604,20 @@ tr:hover {
     font-size: 0.78rem;
     color: #cbd5e1;
 }
+
+/* Garante que o rodapé fique sempre fixado na base da tela em abas curtas */
+#painel-principal:not(.oculto) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+#painel-principal > main {
+    flex: 1 0 auto;
+    width: 100%;
+}
+
+.footer-camel {
+    flex-shrink: 0;
+    margin-top: auto;
+}
