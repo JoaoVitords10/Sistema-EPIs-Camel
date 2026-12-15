@@ -16,14 +16,26 @@
 <body> 
 
   <!-- ================================================================== -->
-  <!-- TELA 1: LOGIN DO TÉCNICO DE SEGURANÇA                              -->
+  <!-- TELA 1: LOGIN, PRIMEIRO ACESSO E REDEFINIÇÃO DE SENHA              -->
   <!-- ================================================================== -->  
     <div id="tela-login" class="login-container">
         <div class="login-card">
             <div class="text-center">
                 <img src="./img/logoSite.webp" alt="logoSite" class="logo-login" onerror="this.style.display='none'">
                 <h4 class="fw-bold" style="color: var(--cor-primaria);">SESMT - Controle de EPIs</h4>
-                <p class="text-muted small mb-4">Acesso restrito aos Técnicos de Segurança</p>
+                <p class="text-muted small mb-3">Acesso restrito aos Técnicos de Segurança</p>
+            </div>
+
+            <!-- ABAS DE NAVEGAÇÃO DO ACESSO (ENTRAR | PRIMEIRO ACESSO) -->
+            <div class="btn-group w-100 mb-3" role="group">
+                <button type="button" id="btn-tab-login" class="btn btn-outline-primary active fw-semibold btn-sm py-2" 
+                        onclick="alternarTelaAcesso('login')">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Entrar
+                </button>
+                <button type="button" id="btn-tab-primeiro" class="btn btn-outline-success fw-semibold btn-sm py-2" 
+                        onclick="alternarTelaAcesso('primeiro-acesso')">
+                    <i class="bi bi-person-check me-1"></i> Primeiro Acesso
+                </button>
             </div>
 
             <!-- SUB-TELA A: FORMULÁRIO DE LOGIN -->
@@ -33,7 +45,7 @@
                         <label for="login-matricula" class="form-label fw-semibold">Matrícula do Técnico</label>
                         <div class="input-group">
                             <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
-                            <input type="text" class="form-control" id="login-matricula" placeholder="Ex: TEC01" required>
+                            <input type="text" class="form-control" id="login-matricula" placeholder="Ex: 0 ou 1" required>
                         </div>
                     </div>
 
@@ -59,7 +71,45 @@
                 <div id="login-erro" class="alert alert-danger mt-3 py-2 small text-center oculto"></div>
             </div>
 
-            <!-- SUB-TELA B: FORMULÁRIO DE TROCA / REDEFINIÇÃO DE SENHA -->
+            <!-- SUB-TELA B: PRIMEIRO ACESSO DO TÉCNICO -->
+            <div id="box-primeiro-acesso" class="oculto">
+                <div class="alert alert-info py-2 small mb-3">
+                    <i class="bi bi-info-circle me-1"></i> Informe a matrícula gerada pelo Administrador e crie sua senha de acesso.
+                </div>
+                <form id="form-primeiro-acesso">
+                    <div class="mb-2">
+                        <label for="pa-matricula" class="form-label fw-semibold small">Matrícula Gerada</label>
+                        <input type="text" class="form-control form-control-sm" id="pa-matricula" placeholder="Ex: 1" required>
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="pa-setor" class="form-label fw-semibold small">Setor Cadastrado</label>
+                        <input type="text" class="form-control form-control-sm" id="pa-setor" placeholder="Ex: SESMT ou Operacional" required>
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="pa-nova-senha" class="form-label fw-semibold small">Criar Senha de Acesso</label>
+                        <div class="input-group input-group-sm">
+                            <input type="password" class="form-control" id="pa-nova-senha" autocomplete="new-password" placeholder="Mínimo 4 caracteres" minlength="4" required>
+                            <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('pa-nova-senha', this)">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="pa-confirma-senha" class="form-label fw-semibold small">Confirmar Senha</label>
+                        <input type="password" class="form-control form-control-sm" id="pa-confirma-senha" autocomplete="new-password" placeholder="Repita a senha" minlength="4" required>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">
+                        <i class="bi bi-check-circle me-1"></i> Validar Matrícula e Entrar
+                    </button>
+                </form>
+                <div id="pa-feedback" class="alert mt-3 py-2 small text-center oculto"></div>
+            </div>
+
+            <!-- SUB-TELA C: FORMULÁRIO DE TROCA / REDEFINIÇÃO DE SENHA -->
             <div id="box-trocar-senha" class="oculto">
                 <h6 class="fw-bold text-center mb-3" style="color: var(--cor-destaque);">
                     <i class="bi bi-key-fill me-1"></i> Redefinir Senha de Acesso
@@ -67,7 +117,7 @@
                 <form id="form-trocar-senha">
                     <div class="mb-2">
                         <label for="rec-matricula" class="form-label fw-semibold small">Matrícula</label>
-                        <input type="text" class="form-control form-control-sm" id="rec-matricula" placeholder="Ex: ADMIN ou TEC01" required>
+                        <input type="text" class="form-control form-control-sm" id="rec-matricula" placeholder="Ex: 0 ou 1" required>
                     </div>
 
                     <div class="mb-2">
@@ -187,7 +237,7 @@
                                         <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                                         <input type="text" id="busca-mov-func" class="form-control" 
                                                list="datalist-funcionarios"
-                                               placeholder="Ex: 00001 ou Carlos Silva..." 
+                                               placeholder="Ex: 1 ou Carlos Silva..." 
                                                autocomplete="off" required>
                                         <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('func')" title="Limpar">
                                             <i class="bi bi-x-lg"></i>
@@ -363,17 +413,24 @@
                     </div>
                     <div class="card-body">
                         <form id="form-funcionario" class="row g-3">
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 <label for="func-nome" class="form-label fw-semibold">Nome Completo</label>
                                 <input type="text" id="func-nome" class="form-control" placeholder="Ex: Maria Souza" required>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-3">
                                 <label for="func-funcao" class="form-label fw-semibold">Função</label>
-                                <input type="text" id="func-funcao" class="form-control" placeholder="Ex: Pedreiro / Servente / Soldador" required>
+                                <input type="text" id="func-funcao" class="form-control" placeholder="Ex: Técnico de Segurança" required>
+                            </div>
+                            <div class="col-md-2">
+                                <label for="func-setor" class="form-label fw-semibold">Setor</label>
+                                <input type="text" id="func-setor" class="form-control" placeholder="Ex: SESMT" required>
                             </div>
                             <div class="col-md-3">
-                                <label for="func-setor" class="form-label fw-semibold">Setor</label>
-                                <input type="text" id="func-setor" class="form-control" placeholder="Ex: Obra / Operacional" required>
+                                <label for="func-cargo" class="form-label fw-semibold">Perfil de Acesso</label>
+                                <select id="func-cargo" class="form-select border-primary" required>
+                                    <option value="FUNCIONARIO">Funcionário (Apenas recebe EPI)</option>
+                                    <option value="TECNICO">Técnico (Acesso ao Sistema)</option>
+                                </select>
                             </div>
                             <div class="col-12 text-end">
                                 <button type="submit" class="btn btn-camel">
@@ -410,7 +467,7 @@
                     </div>
                 </div>
             </section>
-            
+
             <!-- ========================================================== -->
             <!-- ABA 4: RELATÓRIO MENSAL COMPLETO (COM OBSERVAÇÕES)         -->
             <!-- ========================================================== -->

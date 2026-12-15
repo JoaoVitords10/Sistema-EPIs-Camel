@@ -67,7 +67,7 @@ async function gerarMatriculaFuncionario() {
 }
 
 // ============================================================================
-// 2. AUTENTICAÇÃO (Cadastro de Técnico, Login e Redefinição de Senha)
+// 2. AUTENTICAÇÃO (Cadastro de Técnico, Login, Primeiro Acesso e Redefinição)
 // ============================================================================
 router.post('/auth/registrar-tecnico', async (req, res) => {
     try {
@@ -94,10 +94,14 @@ router.post('/auth/registrar-tecnico', async (req, res) => {
 router.post('/auth/login', async (req, res) => {
     try {
         const { matricula, senha } = req.body;
-        const tecnico = await Usuario.findOne({ matricula, cargo: 'TECNICO' });
+        const tecnico = await Usuario.findOne({ matricula: matricula.trim(), cargo: 'TECNICO' });
         if (!tecnico) {
-            return res.status(404).json({ erro: 'Técnico não encontrado' });
+            return res.status(404).json({ erro: 'Matrícula de Técnico não encontrada ou sem permissão de acesso.' });
         }
+        if (!tecnico.senha) {
+            return res.status(401).json({ erro: 'Primeiro acesso pendente! Clique na aba "Primeiro Acesso" para criar sua senha.' });
+        }
+
         const senhaValida = await bcrypt.compare(senha, tecnico.senha);
         if (!senhaValida) {
             return res.status(401).json({ erro: 'Senha incorreta.' });
@@ -112,6 +116,53 @@ router.post('/auth/login', async (req, res) => {
         res.json({ token, tecnico: { id: tecnico._id, nome: tecnico.nome, matricula: tecnico.matricula } });
     } catch (error) {
         res.status(500).json({ erro: 'Erro interno no login' });
+    }
+});
+
+// PRIMEIRO ACESSO DO TÉCNICO (Valida matrícula gerada, cria senha e já autentica)
+router.post('/auth/primeiro-acesso', async (req, res) => {
+    try {
+        const { matricula, setor, novaSenha } = req.body;
+
+        if (!matricula || !setor || !novaSenha) {
+            return res.status(400).json({ erro: 'Preencha sua matrícula, setor e a senha desejada.' });
+        }
+
+        const tecnico = await Usuario.findOne({
+            matricula: matricula.trim(),
+            setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i') },
+            cargo: 'TECNICO'
+        });
+
+        if (!tecnico) {
+            return res.status(404).json({
+                erro: 'Matrícula não encontrada ou não habilitada como Técnico. Solicite ao ADMIN.'
+            });
+        }
+
+        if (tecnico.senha) {
+            return res.status(400).json({
+                erro: 'Este técnico já realizou o primeiro acesso! Use a aba "Entrar" ou "Esqueceu a senha?".'
+            });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        tecnico.senha = await bcrypt.hash(novaSenha, salt);
+        await tecnico.save();
+
+        const token = jwt.sign(
+            { id: tecnico._id, nome: tecnico.nome },
+            process.env.JWT_SECRET,
+            { expiresIn: '10h' }
+        );
+
+        res.status(201).json({
+            mensagem: `Bem-vindo(a), ${tecnico.nome}! Senha cadastrada e acesso liberado.`,
+            token,
+            tecnico: { id: tecnico._id, nome: tecnico.nome, matricula: tecnico.matricula }
+        });
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao validar primeiro acesso: ' + error.message });
     }
 });
 
@@ -130,7 +181,7 @@ router.post('/auth/redefinir-senha', async (req, res) => {
         });
 
         if (!tecnico) {
-            return res.status(404).json({ erro: 'Técnico não encontrado' });
+            return res.status(404).json({ erro: 'Técnico não encontrado.' });
         }
 
         const salt = await bcrypt.genSalt(10);
@@ -144,27 +195,36 @@ router.post('/auth/redefinir-senha', async (req, res) => {
 });
 
 // ============================================================================
-// 3. GESTÃO DE FUNCIONÁRIOS (Matrícula 1 a 100 + Remoção)
+// 3. GESTÃO DE FUNCIONÁRIOS (Matrícula 1 a 100 + Listagem + Remoção)
 // ============================================================================
 router.post('/funcionarios', verificarToken, async (req, res) => {
     try {
-        const { nome, funcao, setor } = req.body;
+        const { nome, funcao, setor, cargo } = req.body;
         if (!nome || !funcao || !setor) {
             return res.status(400).json({ erro: 'Preencha Nome, Função e Setor.' });
         }
 
         const novaMatricula = await gerarMatriculaFuncionario();
 
+        // Reconhece como TECNICO se selecionado no Perfil OU se a função contiver "técnico/tecnico"
+        const funcaoNormalizada = funcao.trim().toLowerCase();
+        const isTecnico = cargo === 'TECNICO' || funcaoNormalizada.includes('técnico') || funcaoNormalizada.includes('tecnico');
+        const perfilFinal = isTecnico ? 'TECNICO' : 'FUNCIONARIO';
+
         const funcionario = await Usuario.create({
             nome: nome.trim(),
             matricula: novaMatricula,
             funcao: funcao.trim(),
             setor: setor.trim(),
-            cargo: 'FUNCIONARIO'
+            cargo: perfilFinal
         });
 
+        const avisoAcesso = perfilFinal === 'TECNICO'
+            ? ' (Acesso ao sistema habilitado via Primeiro Acesso)'
+            : '';
+
         res.status(201).json({
-            mensagem: `Funcionário cadastrado com matrícula ${novaMatricula}!`,
+            mensagem: `Cadastro realizado com matrícula ${novaMatricula}!${avisoAcesso}`,
             funcionario
         });
     } catch (error) {
@@ -177,8 +237,8 @@ router.get('/funcionarios', verificarToken, async (req, res) => {
         const lista = await Usuario.find().select('-senha');
         // Ordena numericamente (0 primeiro, depois 1, 2, 3... 10, 11...)
         lista.sort((a, b) => {
-            const numA = /^\d+$/.test(a.matricula) ? parseInt(a.matricula, 10) : 9999;
-            const numB = /^\d+$/.test(b.matricula) ? parseInt(b.matricula, 10) : 9999;
+            const numA = a.matricula && /^\d+$/.test(a.matricula.trim()) ? parseInt(a.matricula.trim(), 10) : 9999;
+            const numB = b.matricula && /^\d+$/.test(b.matricula.trim()) ? parseInt(b.matricula.trim(), 10) : 9999;
             return numA - numB;
         });
         res.json(lista);
@@ -187,7 +247,7 @@ router.get('/funcionarios', verificarToken, async (req, res) => {
     }
 });
 
-// Rota para remover funcionário ou revogar acesso
+// Rota para remover funcionário ou revogar acesso (com proteção para matrícula 0 / ADMIN)
 router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
     try {
         const usuario = await Usuario.findById(req.params.id);
@@ -195,7 +255,6 @@ router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
             return res.status(404).json({ erro: 'Funcionário não encontrado.' });
         }
 
-        // Proteção segura: verifica se a matrícula existe antes de checar se é ADMIN
         const mat = usuario.matricula ? String(usuario.matricula).trim().toUpperCase() : '';
         if (mat === '0' || mat === 'ADMIN') {
             return res.status(403).json({ erro: 'A matrícula 0 (ADMIN) não pode ser removida!' });

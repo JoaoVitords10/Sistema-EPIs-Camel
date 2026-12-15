@@ -28,22 +28,92 @@ function getHeaders() {
 }
 
 // ============================================================================
-// 2. LOGIN, TROCA DE SENHA E LOGOUT
+// 2. LOGIN, PRIMEIRO ACESSO, TROCA DE SENHA E LOGOUT
 // ============================================================================
 function alternarTelaAcesso(tela) {
     const boxLogin = document.getElementById('box-login');
+    const boxPrimeiro = document.getElementById('box-primeiro-acesso');
     const boxTrocar = document.getElementById('box-trocar-senha');
+
+    const btnLogin = document.getElementById('btn-tab-login');
+    const btnPrimeiro = document.getElementById('btn-tab-primeiro');
+
     document.getElementById('login-erro').classList.add('oculto');
+    document.getElementById('pa-feedback').classList.add('oculto');
     document.getElementById('troca-feedback').classList.add('oculto');
 
-    if (tela === 'trocar') {
-        boxLogin.classList.add('oculto');
+    boxLogin.classList.add('oculto');
+    boxPrimeiro.classList.add('oculto');
+    boxTrocar.classList.add('oculto');
+
+    btnLogin.classList.remove('active');
+    btnPrimeiro.classList.remove('active');
+
+    if (tela === 'primeiro-acesso') {
+        boxPrimeiro.classList.remove('oculto');
+        btnPrimeiro.classList.add('active');
+    } else if (tela === 'trocar') {
         boxTrocar.classList.remove('oculto');
     } else {
-        boxTrocar.classList.add('oculto');
         boxLogin.classList.remove('oculto');
+        btnLogin.classList.add('active');
     }
 }
+
+// Envio do formulário de Primeiro Acesso do Técnico
+document.getElementById('form-primeiro-acesso').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const matricula = document.getElementById('pa-matricula').value;
+    const setor = document.getElementById('pa-setor').value;
+    const novaSenha = document.getElementById('pa-nova-senha').value;
+    const confirmaSenha = document.getElementById('pa-confirma-senha').value;
+    const feedbackEl = document.getElementById('pa-feedback');
+
+    feedbackEl.classList.add('oculto');
+    feedbackEl.classList.remove('alert-danger', 'alert-success');
+
+    if (novaSenha !== confirmaSenha) {
+        feedbackEl.textContent = 'As senhas digitadas não coincidem!';
+        feedbackEl.classList.add('alert-danger');
+        feedbackEl.classList.remove('oculto');
+        return;
+    }
+
+    try {
+        const resposta = await fetch(`${API_URL}/auth/primeiro-acesso`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ matricula, setor, novaSenha })
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            feedbackEl.textContent = dados.erro || 'Erro ao validar primeiro acesso.';
+            feedbackEl.classList.add('alert-danger');
+            feedbackEl.classList.remove('oculto');
+            return;
+        }
+
+        feedbackEl.textContent = dados.mensagem;
+        feedbackEl.classList.add('alert-success');
+        feedbackEl.classList.remove('oculto');
+
+        // Salva o token e já entra direto no painel após 1,5 segundo
+        localStorage.setItem('token_camel', dados.token);
+        localStorage.setItem('tecnico_nome', dados.tecnico.nome);
+
+        setTimeout(() => {
+            e.target.reset();
+            mostrarPainel(dados.tecnico.nome);
+        }, 1500);
+
+    } catch (error) {
+        feedbackEl.textContent = 'Erro de conexão com o servidor.';
+        feedbackEl.classList.add('alert-danger');
+        feedbackEl.classList.remove('oculto');
+    }
+});
 
 function alternarVisibilidadeSenha(inputId, botao) {
     const input = document.getElementById(inputId);
@@ -148,7 +218,7 @@ function mostrarPainel(nomeTecnico) {
 
     carregarFuncionarios();
     carregarEpis();
-    // Não carrega o relatório automaticamente para mantê-lo oculto até ser solicitado
+    // Relatório permanece oculto/arquivado até ser solicitado na aba Relatório Mensal
 }
 
 function fazerLogout() {
@@ -171,7 +241,7 @@ function mudarAba(idAba, botaoClicado) {
 }
 
 // ============================================================================
-// 3. GESTÃO DE FUNCIONÁRIOS (MATRÍCULA SEQUENCIAL AUTOMÁTICA E PESQUISA)
+// 3. GESTÃO DE FUNCIONÁRIOS (MATRÍCULA 1..100, PERFIL TÉCNICO E REMOÇÃO)
 // ============================================================================
 async function carregarFuncionarios() {
     try {
@@ -193,6 +263,9 @@ function renderizarTabelaFuncionarios(lista) {
     lista.forEach(func => {
         const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
         const badgeMatricula = isAdmin ? 'bg-danger' : 'bg-dark';
+        const badgePerfil = func.cargo === 'TECNICO'
+            ? `<span class="badge bg-primary">TECNICO</span>`
+            : `<span class="badge bg-secondary">FUNCIONARIO</span>`;
 
         const botaoAcao = isAdmin
             ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
@@ -206,7 +279,7 @@ function renderizarTabelaFuncionarios(lista) {
                 <td><strong>${func.nome}</strong></td>
                 <td>${func.funcao || '-'}</td>
                 <td>${func.setor}</td>
-                <td>${func.cargo}</td>
+                <td>${badgePerfil}</td>
                 <td class="text-center">${botaoAcao}</td>
             </tr>
         `;
@@ -226,7 +299,7 @@ async function removerFuncionario(id, nome, matricula) {
         const dados = await res.json();
         if (res.ok) {
             alert(dados.mensagem || 'Funcionário removido com sucesso!');
-            carregarFuncionarios(); // Atualiza a tabela e a barra de pesquisa imediatamente
+            carregarFuncionarios();
         } else {
             alert(dados.erro || 'Não foi possível remover o funcionário.');
         }
@@ -259,7 +332,8 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
     const payload = {
         nome: document.getElementById('func-nome').value,
         funcao: document.getElementById('func-funcao').value,
-        setor: document.getElementById('func-setor').value
+        setor: document.getElementById('func-setor').value,
+        cargo: document.getElementById('func-cargo').value
     };
 
     const res = await fetch(`${API_URL}/funcionarios`, {
@@ -574,16 +648,15 @@ document.getElementById('form-movimentacao').addEventListener('submit', async (e
         selecionarTipoOperacao('ENTREGA', document.querySelector('#aba-movimentacao .btn-group .btn'));
         verificarMotivoOutro();
         carregarEpis();
-        carregarRelatorio();
     } else {
         alert(dados.erro);
     }
 });
 
 // ============================================================================
-// 6. RELATÓRIO MENSAL COMPLETO (COM OBSERVAÇÃO / MOTIVO)
+// 6. RELATÓRIO DE MOVIMENTAÇÕES (SOB DEMANDA, FILTRO POR DIA E EXCEL)
 // ============================================================================
-let dadosRelatorioAtual = []; // Guarda os dados gerados para exportar para Excel
+let dadosRelatorioAtual = [];
 
 function fecharRelatorio() {
     document.getElementById('card-resultado-relatorio').classList.add('oculto');
@@ -621,11 +694,10 @@ async function carregarRelatorio() {
 
         if (registros.length === 0) {
             tbody.innerHTML = '<tr><td colspan="9" class="text-center py-3">Nenhuma movimentação registrada para este período.</td></tr>';
-            btnExcel.classList.add('oculto'); // Esconde botão de Excel se não houver dados
+            btnExcel.classList.add('oculto');
             return;
         }
 
-        // Mostra botão de Excel quando há registros
         btnExcel.classList.remove('oculto');
 
         registros.forEach(item => {
@@ -653,13 +725,11 @@ async function carregarRelatorio() {
     }
 }
 
-// Exporta os registros filtrados para um arquivo Excel (.xlsx) real
 function exportarRelatorioExcel() {
     if (!dadosRelatorioAtual || dadosRelatorioAtual.length === 0) {
         return alert('Gere um relatório com dados antes de exportar.');
     }
 
-    // Monta as linhas limpas para a planilha Excel
     const linhasPlanilha = dadosRelatorioAtual.map(item => ({
         'Data e Hora': new Date(item.dataHora).toLocaleString('pt-BR'),
         'Matrícula': item.funcionarioId?.matricula || '-',
@@ -674,19 +744,16 @@ function exportarRelatorioExcel() {
         'Técnico Responsável': item.tecnicoId?.nome || '-'
     }));
 
-    // Cria a pasta de trabalho e a aba usando SheetJS
     const worksheet = XLSX.utils.json_to_sheet(linhasPlanilha);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Movimentações EPI');
 
-    // Ajusta largura automática das colunas no Excel
     worksheet['!cols'] = [
         { wch: 20 }, { wch: 12 }, { wch: 28 }, { wch: 18 },
         { wch: 14 }, { wch: 12 }, { wch: 32 }, { wch: 10 },
         { wch: 12 }, { wch: 35 }, { wch: 20 }
     ];
 
-    // Define nome do arquivo com a data filtrada
     const dia = document.getElementById('rel-dia').value;
     const mes = String(document.getElementById('rel-mes').value).padStart(2, '0');
     const ano = document.getElementById('rel-ano').value;
