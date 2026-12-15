@@ -8,7 +8,7 @@ const Usuario = require('../models/Usuario');
 const Movimentacao = require('../models/Movimentacao');
 
 // 1. MIDDLEWARE DE SEGURANÇA (Verifica se o Técnico está logado)
-
+// ============================================================================
 function verificarToken(req, res, next) {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
@@ -23,15 +23,15 @@ function verificarToken(req, res, next) {
     });
 }
 
-
-// FUNÇÃO AUXILIAR: GERA SEQUENCIAL ÚNICO DE 5 DÍGITOS ("00001", "00002"...)
-async function gerarProximoSequencial(Model, campo) {
-    const registros = await Model.find({}, { [campo]: 1 });
+// ============================================================================
+// FUNÇÕES AUXILIARES: SEQUENCIAL DE EPI (00001) E MATRÍCULA FUNCIONÁRIO (1..100)
+// ============================================================================
+async function gerarProximoSequencialEpi() {
+    const registros = await EPI.find({}, { codigo: 1 });
     let maiorNumero = 0;
 
     registros.forEach(item => {
-        const valor = item[campo];
-        // Considera apenas valores numéricos puros (ignora "ADMIN", "TEC01", etc.)
+        const valor = item.codigo;
         if (valor && /^\d+$/.test(valor)) {
             const num = parseInt(valor, 10);
             if (num > maiorNumero) maiorNumero = num;
@@ -40,12 +40,35 @@ async function gerarProximoSequencial(Model, campo) {
 
     const proximo = maiorNumero + 1;
     if (proximo > 99999) {
-        throw new Error('Limite máximo de 99999 registros atingido.');
+        throw new Error('Limite máximo de 99999 EPIs atingido.');
     }
     return String(proximo).padStart(5, '0');
 }
 
+// Gera matrícula numérica simples de 1 a 100 (Matrícula 0 é exclusiva do ADMIN)
+async function gerarMatriculaFuncionario() {
+    const usuarios = await Usuario.find({}, { matricula: 1 });
+    const usadas = new Set();
+
+    usuarios.forEach(u => {
+        if (u.matricula && /^\d+$/.test(u.matricula.trim())) {
+            usadas.add(parseInt(u.matricula.trim(), 10));
+        }
+    });
+
+    // Busca o menor número disponível entre 1 e 100
+    for (let i = 1; i <= 100; i++) {
+        if (!usadas.has(i)) {
+            return String(i);
+        }
+    }
+
+    throw new Error('Limite máximo de 100 matrículas atingido! Remova funcionários inativos para liberar vagas.');
+}
+
+// ============================================================================
 // 2. AUTENTICAÇÃO (Cadastro de Técnico, Login e Redefinição de Senha)
+// ============================================================================
 router.post('/auth/registrar-tecnico', async (req, res) => {
     try {
         const { nome, matricula, setor, senha } = req.body;
@@ -120,7 +143,9 @@ router.post('/auth/redefinir-senha', async (req, res) => {
     }
 });
 
-// 3. GESTÃO DE FUNCIONÁRIOS (Matrícula Sequencial Automática)
+// ============================================================================
+// 3. GESTÃO DE FUNCIONÁRIOS (Matrícula 1 a 100 + Remoção)
+// ============================================================================
 router.post('/funcionarios', verificarToken, async (req, res) => {
     try {
         const { nome, funcao, setor } = req.body;
@@ -128,7 +153,7 @@ router.post('/funcionarios', verificarToken, async (req, res) => {
             return res.status(400).json({ erro: 'Preencha Nome, Função e Setor.' });
         }
 
-        const novaMatricula = await gerarProximoSequencial(Usuario, 'matricula');
+        const novaMatricula = await gerarMatriculaFuncionario();
 
         const funcionario = await Usuario.create({
             nome: nome.trim(),
@@ -149,18 +174,47 @@ router.post('/funcionarios', verificarToken, async (req, res) => {
 
 router.get('/funcionarios', verificarToken, async (req, res) => {
     try {
-        const lista = await Usuario.find().select('-senha').sort({ matricula: 1 });
+        const lista = await Usuario.find().select('-senha');
+        // Ordena numericamente (0 primeiro, depois 1, 2, 3... 10, 11...)
+        lista.sort((a, b) => {
+            const numA = /^\d+$/.test(a.matricula) ? parseInt(a.matricula, 10) : 9999;
+            const numB = /^\d+$/.test(b.matricula) ? parseInt(b.matricula, 10) : 9999;
+            return numA - numB;
+        });
         res.json(lista);
     } catch (error) {
         res.status(500).json({ erro: 'Erro ao buscar funcionários.' });
     }
 });
 
-// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial Automático)
+// Rota para remover funcionário ou revogar acesso
+router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
+    try {
+        const usuario = await Usuario.findById(req.params.id);
+        if (!usuario) {
+            return res.status(404).json({ erro: 'Funcionário não encontrado.' });
+        }
+
+        // Proteção segura: verifica se a matrícula existe antes de checar se é ADMIN
+        const mat = usuario.matricula ? String(usuario.matricula).trim().toUpperCase() : '';
+        if (mat === '0' || mat === 'ADMIN') {
+            return res.status(403).json({ erro: 'A matrícula 0 (ADMIN) não pode ser removida!' });
+        }
+
+        await Usuario.findByIdAndDelete(req.params.id);
+        res.json({ mensagem: `Funcionário "${usuario.nome}" (Matrícula ${usuario.matricula || 'S/N'}) removido com sucesso!` });
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao remover funcionário: ' + error.message });
+    }
+});
+
+// ============================================================================
+// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial Automático 00001)
+// ============================================================================
 router.post('/epis', verificarToken, async (req, res) => {
     try {
         const { nome, ca, quantidadeEstoque, validade } = req.body;
-        const novoCodigo = await gerarProximoSequencial(EPI, 'codigo');
+        const novoCodigo = await gerarProximoSequencialEpi();
 
         const novoEpi = await EPI.create({
             codigo: novoCodigo,
@@ -202,7 +256,9 @@ router.patch('/epis/:id/repor', verificarToken, async (req, res) => {
     }
 });
 
+// ============================================================================
 // 5. MOVIMENTAÇÃO: ENTREGA, DEVOLUÇÃO E DEVOLUÇÃO/ENTREGA SIMULTÂNEA
+// ============================================================================
 router.post('/movimentacoes', verificarToken, async (req, res) => {
     try {
         const {
@@ -218,7 +274,6 @@ router.post('/movimentacoes', verificarToken, async (req, res) => {
         const dataAtual = new Date();
         const tecnicoId = req.Usuario.id;
 
-        // CASO 1: DEVOLUÇÃO + ENTREGA NA MESMA OPERAÇÃO
         if (tipo === 'DEVOLUCAO_ENTREGA') {
             const qtdDev = Number(quantidadeDevolucao);
             const qtdEnt = Number(quantidade);
@@ -278,7 +333,6 @@ router.post('/movimentacoes', verificarToken, async (req, res) => {
             return res.status(201).json({ mensagem: 'Devolução e Entrega registradas com sucesso!' });
         }
 
-        // CASO 2: OPERAÇÃO SIMPLES (APENAS ENTREGA OU APENAS DEVOLUÇÃO)
         const qtd = Number(quantidade);
         const epi = await EPI.findById(epiId);
         if (!epi) return res.status(404).json({ erro: 'EPI não encontrado.' });
@@ -314,22 +368,22 @@ router.post('/movimentacoes', verificarToken, async (req, res) => {
     }
 });
 
-// 6. RELATÓRIO MENSAL COMPLETO (Inclui código do EPI e observação)
+// ============================================================================
+// 6. RELATÓRIO DE MOVIMENTAÇÕES (Filtra por Dia específico ou Mês inteiro)
+// ============================================================================
 router.get('/relatorios', verificarToken, async (req, res) => {
     try {
         const hoje = new Date();
-        const dia = parseInt(req.query.dia); // Opcional: se vier vazio/0, busca o mês todo
+        const dia = parseInt(req.query.dia);
         const mes = parseInt(req.query.mes) || (hoje.getMonth() + 1);
         const ano = parseInt(req.query.ano) || hoje.getFullYear();
 
         let dataInicio, dataFim;
 
         if (dia && dia >= 1 && dia <= 31) {
-            // Filtra apenas o dia específico selecionado (00:00:00 até 23:59:59)
             dataInicio = new Date(ano, mes - 1, dia, 0, 0, 0);
             dataFim = new Date(ano, mes - 1, dia, 23, 59, 59);
         } else {
-            // Filtra do primeiro ao último dia do mês selecionado
             dataInicio = new Date(ano, mes - 1, 1, 0, 0, 0);
             dataFim = new Date(ano, mes, 0, 23, 59, 59);
         }

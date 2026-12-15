@@ -191,16 +191,49 @@ function renderizarTabelaFuncionarios(lista) {
     tbody.innerHTML = '';
 
     lista.forEach(func => {
+        const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
+        const badgeMatricula = isAdmin ? 'bg-danger' : 'bg-dark';
+
+        const botaoAcao = isAdmin
+            ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
+            : `<button class="btn btn-outline-danger btn-sm fw-semibold" onclick="removerFuncionario('${func._id}', '${func.nome}', '${func.matricula}')">
+                   <i class="bi bi-person-x me-1"></i> Remover Funcionário
+               </button>`;
+
         tbody.innerHTML += `
             <tr>
-                <td><span class="badge bg-dark">${func.matricula || 'S/N'}</span></td>
+                <td><span class="badge ${badgeMatricula}">${func.matricula || 'S/N'}</span></td>
                 <td><strong>${func.nome}</strong></td>
                 <td>${func.funcao || '-'}</td>
                 <td>${func.setor}</td>
                 <td>${func.cargo}</td>
+                <td class="text-center">${botaoAcao}</td>
             </tr>
         `;
     });
+}
+
+async function removerFuncionario(id, nome, matricula) {
+    const confirmar = confirm(`Tem certeza que deseja remover "${nome}" (Matrícula ${matricula})?\n\nEssa ação removerá o cadastro e revogará o acesso ao sistema.`);
+    if (!confirmar) return;
+
+    try {
+        const res = await fetch(`${API_URL}/funcionarios/${id}`, {
+            method: 'DELETE',
+            headers: getHeaders()
+        });
+
+        const dados = await res.json();
+        if (res.ok) {
+            alert(dados.mensagem || 'Funcionário removido com sucesso!');
+            carregarFuncionarios(); // Atualiza a tabela e a barra de pesquisa imediatamente
+        } else {
+            alert(dados.erro || 'Não foi possível remover o funcionário.');
+        }
+    } catch (error) {
+        console.error('Erro ao remover funcionário:', error);
+        alert('Erro de conexão ao tentar remover funcionário.');
+    }
 }
 
 function atualizarDatalistFuncionarios(lista) {
