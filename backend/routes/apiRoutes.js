@@ -318,11 +318,21 @@ router.post('/movimentacoes', verificarToken, async (req, res) => {
 router.get('/relatorios', verificarToken, async (req, res) => {
     try {
         const hoje = new Date();
+        const dia = parseInt(req.query.dia); // Opcional: se vier vazio/0, busca o mês todo
         const mes = parseInt(req.query.mes) || (hoje.getMonth() + 1);
         const ano = parseInt(req.query.ano) || hoje.getFullYear();
 
-        const dataInicio = new Date(ano, mes - 1, 1, 0, 0, 0);
-        const dataFim = new Date(ano, mes, 0, 23, 59, 59);
+        let dataInicio, dataFim;
+
+        if (dia && dia >= 1 && dia <= 31) {
+            // Filtra apenas o dia específico selecionado (00:00:00 até 23:59:59)
+            dataInicio = new Date(ano, mes - 1, dia, 0, 0, 0);
+            dataFim = new Date(ano, mes - 1, dia, 23, 59, 59);
+        } else {
+            // Filtra do primeiro ao último dia do mês selecionado
+            dataInicio = new Date(ano, mes - 1, 1, 0, 0, 0);
+            dataFim = new Date(ano, mes, 0, 23, 59, 59);
+        }
 
         const relatorio = await Movimentacao.find({
             dataHora: { $gte: dataInicio, $lte: dataFim }
