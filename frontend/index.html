@@ -469,7 +469,7 @@
             </section>
 
             <!-- ========================================================== -->
-            <!-- ABA 4: RELATÓRIO MENSAL COMPLETO (COM OBSERVAÇÕES)         -->
+            <!-- ABA 4: RELATÓRIO DE MOVIMENTAÇÕES (DESIGN CORPORATIVO PRO) -->
             <!-- ========================================================== -->
             <section id="aba-relatorio" class="aba-conteudo oculto">
                 <div class="card shadow-sm border-0 mb-4 no-print">
@@ -560,33 +560,60 @@
 
                 <!-- Cartão do Relatório (Começa OCULTO / Arquivado até clicar em Gerar Relatório) -->
                 <div id="card-resultado-relatorio" class="card shadow-sm border-0 area-impressao oculto">
-                    <div class="card-body">
-                        <div class="cabecalho-relatorio d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="card-body p-4">
+                        <!-- Cabeçalho Corporativo Camel -->
+                        <div class="cabecalho-relatorio d-flex justify-content-between align-items-center flex-wrap gap-3 pb-3 mb-3 border-bottom border-2 border-primary">
                             <div class="d-flex align-items-center gap-3">
                                 <img src="./img/logoSite.webp" alt="Logo Camel" class="logo-relatorio" onerror="this.style.display='none'">
                                 <div>
-                                    <h4 class="fw-bold mb-1" style="color: var(--cor-primaria);">Relatório de Movimentação de EPIs - Camel</h4>
-                                    <p id="relatorio-periodo" class="text-muted mb-0">Período: --/----</p>
+                                    <h4 class="fw-bold mb-1" style="color: var(--cor-primaria);">RELATÓRIO DE MOVIMENTAÇÃO DE EPIS - CAMEL</h4>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span id="relatorio-periodo" class="badge bg-primary px-3 py-2">PERÍODO: --/----</span>
+                                        <span id="relatorio-emissao" class="text-muted small fw-semibold"></span>
+                                    </div>
                                 </div>
                             </div>
-                            <button onclick="fecharRelatorio()" class="btn btn-outline-secondary btn-sm no-print">
-                                <i class="bi bi-eye-slash me-1"></i> Ocultar Relatório
+                            <button onclick="fecharRelatorio()" class="btn btn-outline-secondary btn-sm no-print fw-semibold">
+                                <i class="bi bi-eye-slash me-1"></i> OCULTAR RELATÓRIO
                             </button>
                         </div>
 
+                        <!-- Cards de Resumo Interativo (KPIs) -->
+                        <div id="resumo-kpis-relatorio" class="row g-2 mb-3">
+                            <div class="col-md-4">
+                                <div class="kpi-relatorio-card">
+                                    <small class="text-muted fw-bold d-block">TOTAL DE MOVIMENTAÇÕES</small>
+                                    <span id="kpi-total-registros" class="fs-5 fw-bold text-dark">0 REGISTROS</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="kpi-relatorio-card" style="border-left-color: #f59e0b;">
+                                    <small class="text-muted fw-bold d-block">TOTAL DE ENTREGAS (SAÍDAS)</small>
+                                    <span id="kpi-total-entregas" class="fs-5 fw-bold text-warning-emphasis">0 UNIDADES</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="kpi-relatorio-card" style="border-left-color: #198754;">
+                                    <small class="text-muted fw-bold d-block">TOTAL DE DEVOLUÇÕES (RETORNOS)</small>
+                                    <span id="kpi-total-devolucoes" class="fs-5 fw-bold text-success">0 UNIDADES</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tabela Estilizada em Caixa Alta -->
                         <div class="table-responsive">
-                            <table id="tabela-exportacao-excel" class="table table-bordered table-sm align-middle">
-                                <thead class="table-light">
+                            <table id="tabela-exportacao-excel" class="table table-bordered table-hover align-middle tabela-relatorio-pro mb-0">
+                                <thead>
                                     <tr>
-                                        <th>Data e Hora</th>
-                                        <th>Matrícula</th>
-                                        <th>Funcionário</th>
-                                        <th>Setor</th>
-                                        <th>Operação</th>
-                                        <th>EPI (Cód / C.A.)</th>
-                                        <th>Qtd</th>
-                                        <th>Observação / Motivo</th>
-                                        <th>Técnico Resp.</th>
+                                        <th>DATA / HORA</th>
+                                        <th class="text-center">MATRÍCULA</th>
+                                        <th>FUNCIONÁRIO</th>
+                                        <th>SETOR</th>
+                                        <th class="text-center">OPERAÇÃO</th>
+                                        <th>EQUIPAMENTO (CÓD / C.A.)</th>
+                                        <th class="text-center">QTD</th>
+                                        <th>OBSERVAÇÃO / MOTIVO</th>
+                                        <th>TÉCNICO RESP.</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tabela-relatorio"></tbody>

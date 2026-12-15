@@ -333,4 +333,201 @@ tr:hover {
     background: linear-gradient(rgba(105, 149, 211, 0.88), rgba(51, 57, 66, 0.92)),
                 url('../img/Carrosel3jpeg.webp') no-repeat center center fixed;
     background-size: cover;
+}
+
+/*DESIGN PROFISSIONAL DO RELATÓRIO (CAIXA ALTA + BADGES + IMPRESSÃO)
+   ============================================================================ */
+#card-resultado-relatorio,
+#card-resultado-relatorio * {
+    text-transform: uppercase !important;
+}
+
+.tabela-relatorio-pro {
+    width: 100% !important;
+    table-layout: auto;
+}
+
+.tabela-relatorio-pro thead th {
+    background-color: var(--cor-primaria, #0d2c54) !important;
+    color: #ffffff !important;
+    font-size: 0.72rem;
+    letter-spacing: 0.3px;
+    padding: 9px 6px;
+    border-color: #163d70 !important;
+    white-space: normal; /* Permite quebrar linha no título se precisar */
+    line-height: 1.2;
+}
+
+.tabela-relatorio-pro tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.tabela-relatorio-pro tbody tr:hover {
+    background-color: rgba(13, 44, 84, 0.05) !important;
+}
+
+.tabela-relatorio-pro td {
+    padding: 7px 6px;
+    font-size: 0.76rem;
+    vertical-align: middle;
+    word-break: break-word; /* Evita que textos grandes estourem a coluna */
+}
+
+.box-data-hora {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 82px;
+}
+
+.box-data-hora .data-badge {
+    font-weight: 700;
+    color: #1e293b;
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.box-data-hora .hora-badge {
+    display: inline-block;
+    background-color: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    width: fit-content;
+    white-space: nowrap;
+}
+
+.kpi-relatorio-card {
+    border-left: 4px solid var(--cor-primaria, #0d2c54);
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
+/* ============================================================================
+   AJUSTE PERFEITO DE IMPRESSÃO / SALVAR PDF (FOLHA A4 PAISAGEM SEM CORTES)
+   ============================================================================ */
+@page {
+    size: A4 landscape;
+    margin: 8mm;
+}
+
+@media print {
+    html,
+    body,
+    #painel-principal,
+    main {
+        background: #ffffff !important;
+        background-image: none !important;
+        background-color: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        min-height: auto !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
+
+    /* Remove qualquer pseudo-elemento (::before / ::after) que aplique imagem de fundo */
+    body::before,
+    body::after,
+    #painel-principal::before,
+    #painel-principal::after {
+        display: none !important;
+        content: none !important;
+        background: none !important;
+    }
+
+    /* Esconde a tela de login, barra de navegação, filtros e botões */
+    #tela-login,
+    header.navbar,
+    .no-print {
+        display: none !important;
+    }
+
+    main.container,
+    main.container-fluid {
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #card-resultado-relatorio {
+        background: #ffffff !important;
+        box-shadow: none !important;
+        border: none !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #card-resultado-relatorio > .card-body {
+        padding: 0 !important;
+    }
+
+    .table-responsive {
+        overflow: visible !important;
+        width: 100% !important;
+    }
+
+    .tabela-relatorio-pro {
+        width: 100% !important;
+        table-layout: fixed !important;
+        border-collapse: collapse !important;
+    }
+
+    /* Larguras proporcionais exatas para as 9 colunas na impressão */
+    .tabela-relatorio-pro th:nth-child(1), .tabela-relatorio-pro td:nth-child(1) { width: 10%; } /* Data/Hora */
+    .tabela-relatorio-pro th:nth-child(2), .tabela-relatorio-pro td:nth-child(2) { width: 7%; }  /* Matrícula */
+    .tabela-relatorio-pro th:nth-child(3), .tabela-relatorio-pro td:nth-child(3) { width: 12%; } /* Funcionário */
+    .tabela-relatorio-pro th:nth-child(4), .tabela-relatorio-pro td:nth-child(4) { width: 9%; }  /* Setor */
+    .tabela-relatorio-pro th:nth-child(5), .tabela-relatorio-pro td:nth-child(5) { width: 10%; } /* Operação */
+    .tabela-relatorio-pro th:nth-child(6), .tabela-relatorio-pro td:nth-child(6) { width: 22%; } /* Equipamento */
+    .tabela-relatorio-pro th:nth-child(7), .tabela-relatorio-pro td:nth-child(7) { width: 5%; }  /* Qtd */
+    .tabela-relatorio-pro th:nth-child(8), .tabela-relatorio-pro td:nth-child(8) { width: 16%; } /* Observação */
+    .tabela-relatorio-pro th:nth-child(9), .tabela-relatorio-pro td:nth-child(9) { width: 9%; }  /* Técnico Resp. */
+
+    .tabela-relatorio-pro thead th {
+        font-size: 8px !important;
+        padding: 6px 4px !important;
+    }
+
+    .tabela-relatorio-pro td {
+        font-size: 8.5px !important;
+        padding: 5px 4px !important;
+        overflow-wrap: break-word !important;
+    }
+
+    .tabela-relatorio-pro .badge {
+        font-size: 7.5px !important;
+        padding: 2px 4px !important;
+    }
+
+    .box-data-hora {
+        min-width: auto !important;
+    }
+
+    .box-data-hora .data-badge {
+        font-size: 8px !important;
+    }
+
+    .box-data-hora .hora-badge {
+        font-size: 7px !important;
+        padding: 1px 3px !important;
+    }
+
+    #resumo-kpis-relatorio {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        gap: 8px !important;
+        margin-bottom: 10px !important;
+    }
+
+    #resumo-kpis-relatorio > div {
+        flex: 1 !important;
+        width: 33.33% !important;
+    }
+}

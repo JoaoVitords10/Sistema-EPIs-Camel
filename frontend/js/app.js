@@ -672,7 +672,8 @@ async function carregarRelatorio() {
 
     const mesFormatado = String(mes).padStart(2, '0');
     const diaFormatado = dia ? `${String(dia).padStart(2, '0')}/` : '';
-    document.getElementById('relatorio-periodo').textContent = `Período: ${diaFormatado}${mesFormatado}/${ano}`;
+    document.getElementById('relatorio-periodo').textContent = `PERÍODO: ${diaFormatado}${mesFormatado}/${ano}`;
+    document.getElementById('relatorio-emissao').textContent = `EMITIDO EM: ${new Date().toLocaleString('pt-BR')}`;
 
     try {
         const res = await fetch(`${API_URL}/relatorios?dia=${dia}&mes=${mes}&ano=${ano}`, {
@@ -692,8 +693,21 @@ async function carregarRelatorio() {
         cardResultado.classList.remove('oculto');
         btnPdf.classList.remove('oculto');
 
+        // Calcula os totais para os cards de KPI
+        let totalEntregas = 0;
+        let totalDevolucoes = 0;
+
+        registros.forEach(r => {
+            if (r.tipo === 'ENTREGA') totalEntregas += Number(r.quantidade || 0);
+            if (r.tipo === 'DEVOLUCAO') totalDevolucoes += Number(r.quantidade || 0);
+        });
+
+        document.getElementById('kpi-total-registros').textContent = `${registros.length} REGISTROS`;
+        document.getElementById('kpi-total-entregas').textContent = `${totalEntregas} UNIDADES`;
+        document.getElementById('kpi-total-devolucoes').textContent = `${totalDevolucoes} UNIDADES`;
+
         if (registros.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-3">Nenhuma movimentação registrada para este período.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 fw-bold text-muted">NENHUMA MOVIMENTAÇÃO REGISTRADA PARA ESTE PERÍODO.</td></tr>';
             btnExcel.classList.add('oculto');
             return;
         }
@@ -701,57 +715,81 @@ async function carregarRelatorio() {
         btnExcel.classList.remove('oculto');
 
         registros.forEach(item => {
-            const dataFormatada = new Date(item.dataHora).toLocaleString('pt-BR');
-            const badgeClass = item.tipo === 'ENTREGA' ? 'bg-warning text-dark' : 'bg-success';
-            const codEpi = item.epiId?.codigo ? `[${item.epiId.codigo}] ` : '';
+            const dt = new Date(item.dataHora);
+            const dataStr = dt.toLocaleDateString('pt-BR');
+            const horaStr = dt.toLocaleTimeString('pt-BR');
+
+            const isEntrega = item.tipo === 'ENTREGA';
+            const badgeOperacao = isEntrega
+                ? `<span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-arrow-up-right-circle me-1"></i>ENTREGA</span>`
+                : `<span class="badge bg-success px-2 py-1"><i class="bi bi-arrow-down-left-circle me-1"></i>DEVOLUÇÃO</span>`;
+
+            const matricula = String(item.funcionarioId?.matricula || '-').toUpperCase();
+            const nomeFunc = String(item.funcionarioId?.nome || 'REMOVIDO').toUpperCase();
+            const setorFunc = String(item.funcionarioId?.setor || '-').toUpperCase();
+            const codEpi = item.epiId?.codigo ? `[${String(item.epiId.codigo).toUpperCase()}] ` : '';
+            const nomeEpi = String(item.epiId?.nome || 'EPI REMOVIDO').toUpperCase();
+            const caEpi = String(item.epiId?.ca || '-').toUpperCase();
+            const obs = String(item.observacao || '-').toUpperCase();
+            const tecnico = String(item.tecnicoId?.nome || '-').toUpperCase();
 
             tbody.innerHTML += `
                 <tr>
-                    <td>${dataFormatada}</td>
-                    <td><strong>${item.funcionarioId?.matricula || '-'}</strong></td>
-                    <td>${item.funcionarioId?.nome || 'Removido'}</td>
-                    <td>${item.funcionarioId?.setor || '-'}</td>
-                    <td><span class="badge ${badgeClass}">${item.tipo}</span></td>
-                    <td>${codEpi}${item.epiId?.nome || 'EPI Removido'} (CA: ${item.epiId?.ca || '-'})</td>
-                    <td class="text-center"><strong>${item.quantidade}</strong></td>
-                    <td>${item.observacao || '-'}</td>
-                    <td>${item.tecnicoId?.nome || '-'}</td>
+                    <td>
+                        <div class="box-data-hora">
+                            <span class="data-badge"><i class="bi bi-calendar3 me-1 text-primary"></i>${dataStr}</span>
+                            <span class="hora-badge"><i class="bi bi-clock me-1"></i>${horaStr}</span>
+                        </div>
+                    </td>
+                    <td class="text-center"><span class="badge bg-dark px-2 py-1">${matricula}</span></td>
+                    <td><strong>${nomeFunc}</strong></td>
+                    <td><span class="badge bg-light text-dark border">${setorFunc}</span></td>
+                    <td class="text-center">${badgeOperacao}</td>
+                    <td><span class="fw-semibold text-primary">${codEpi}</span><strong>${nomeEpi}</strong> <span class="text-muted">(CA: ${caEpi})</span></td>
+                    <td class="text-center"><span class="badge bg-secondary fs-6 px-2">${item.quantidade}</span></td>
+                    <td>${obs}</td>
+                    <td><strong>${tecnico}</strong></td>
                 </tr>
             `;
         });
     } catch (error) {
         console.error('Erro ao gerar relatório:', error);
-        alert('Erro ao buscar dados do relatório.');
+        alert('ERRO AO BUSCAR DADOS DO RELATÓRIO.');
     }
 }
 
+// Exporta os registros filtrados para Excel (.xlsx) também 100% em CAIXA ALTA
 function exportarRelatorioExcel() {
     if (!dadosRelatorioAtual || dadosRelatorioAtual.length === 0) {
-        return alert('Gere um relatório com dados antes de exportar.');
+        return alert('GERE UM RELATÓRIO COM DADOS ANTES DE EXPORTAR.');
     }
 
-    const linhasPlanilha = dadosRelatorioAtual.map(item => ({
-        'Data e Hora': new Date(item.dataHora).toLocaleString('pt-BR'),
-        'Matrícula': item.funcionarioId?.matricula || '-',
-        'Funcionário': item.funcionarioId?.nome || 'Removido',
-        'Setor': item.funcionarioId?.setor || '-',
-        'Operação': item.tipo,
-        'Código EPI': item.epiId?.codigo || '-',
-        'Equipamento (EPI)': item.epiId?.nome || 'EPI Removido',
-        'C.A.': item.epiId?.ca || '-',
-        'Quantidade': item.quantidade,
-        'Observação / Motivo': item.observacao || '-',
-        'Técnico Responsável': item.tecnicoId?.nome || '-'
-    }));
+    const linhasPlanilha = dadosRelatorioAtual.map(item => {
+        const dt = new Date(item.dataHora);
+        return {
+            'DATA': dt.toLocaleDateString('pt-BR'),
+            'HORA': dt.toLocaleTimeString('pt-BR'),
+            'MATRÍCULA': String(item.funcionarioId?.matricula || '-').toUpperCase(),
+            'FUNCIONÁRIO': String(item.funcionarioId?.nome || 'REMOVIDO').toUpperCase(),
+            'SETOR': String(item.funcionarioId?.setor || '-').toUpperCase(),
+            'OPERAÇÃO': String(item.tipo || '-').toUpperCase(),
+            'CÓDIGO EPI': String(item.epiId?.codigo || '-').toUpperCase(),
+            'EQUIPAMENTO (EPI)': String(item.epiId?.nome || 'EPI REMOVIDO').toUpperCase(),
+            'C.A.': String(item.epiId?.ca || '-').toUpperCase(),
+            'QUANTIDADE': item.quantidade,
+            'OBSERVAÇÃO / MOTIVO': String(item.observacao || '-').toUpperCase(),
+            'TÉCNICO RESPONSÁVEL': String(item.tecnicoId?.nome || '-').toUpperCase()
+        };
+    });
 
     const worksheet = XLSX.utils.json_to_sheet(linhasPlanilha);
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Movimentações EPI');
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'MOVIMENTACOES_EPI');
 
     worksheet['!cols'] = [
-        { wch: 20 }, { wch: 12 }, { wch: 28 }, { wch: 18 },
-        { wch: 14 }, { wch: 12 }, { wch: 32 }, { wch: 10 },
-        { wch: 12 }, { wch: 35 }, { wch: 20 }
+        { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 28 },
+        { wch: 18 }, { wch: 14 }, { wch: 13 }, { wch: 32 },
+        { wch: 10 }, { wch: 12 }, { wch: 36 }, { wch: 22 }
     ];
 
     const dia = document.getElementById('rel-dia').value;
@@ -759,5 +797,5 @@ function exportarRelatorioExcel() {
     const ano = document.getElementById('rel-ano').value;
     const sufixoData = dia ? `${String(dia).padStart(2, '0')}-${mes}-${ano}` : `${mes}-${ano}`;
 
-    XLSX.writeFile(workbook, `Relatorio_EPIs_Camel_${sufixoData}.xlsx`);
+    XLSX.writeFile(workbook, `RELATORIO_EPIS_CAMEL_${sufixoData}.xlsx`);
 }
