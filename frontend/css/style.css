@@ -531,3 +531,76 @@ tr:hover {
         width: 33.33% !important;
     }
 }
+
+/* ============================================================================
+   RODAPÉ CORPORATIVO INTERATIVO CAMEL
+   ============================================================================ */
+.footer-camel {
+    background: linear-gradient(135deg, #0b2240 0%, #133868 100%);
+    color: #f8fafc;
+    border-top: 3px solid var(--cor-destaque, #d92525);
+    margin-top: auto;
+    padding: 24px 16px 18px;
+    box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.25);
+}
+
+.footer-social-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    text-decoration: none;
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+
+.footer-social-btn:hover {
+    transform: translateY(-4px) scale(1.07);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* Botão Instagram com degradê oficial */
+.btn-insta-camel {
+    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%);
+    color: #ffffff !important;
+}
+
+/* Botão Site Institucional */
+.btn-site-camel {
+    background-color: #ffffff;
+    color: #0d2c54 !important;
+}
+
+/* Botão Telefone / Discador */
+.btn-tel-camel {
+    background-color: #ffffff;
+    color: #198754 !important;
+}
+
+.footer-link-texto {
+    color: #e2e8f0;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.88rem;
+    transition: color 0.15s ease;
+}
+
+.footer-link-texto:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.selo-verificacao {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 0.78rem;
+    color: #cbd5e1;
+}
