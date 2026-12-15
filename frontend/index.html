@@ -341,57 +341,114 @@
             <!-- ========================================================== -->
             <!-- ABA 2: CONTROLE DE ESTOQUE DE EPIs                         -->
             <!-- ========================================================== -->
-            <section id="aba-estoque" class="aba-conteudo oculto">
-                <div class="card shadow-sm border-0 mb-4">
-                    <div class="card-header bg-white py-3">
-                        <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">Cadastrar Novo EPI (Código Sequencial Automático)</h5>
-                    </div>
-                    <div class="card-body">
-                        <form id="form-epi" class="row g-3">
-                            <div class="col-md-4">
-                                <label for="epi-nome" class="form-label fw-semibold">Nome do Equipamento</label>
-                                <input type="text" id="epi-nome" class="form-control" placeholder="Ex: Luva PVC Cano Longo" required>
+           <section id="aba-estoque" class="aba-conteudo oculto">
+                
+                <!-- MINI PAINEL DE INDICADORES DO ESTOQUE -->
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid var(--cor-primaria) !important;">
+                            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <small class="text-muted fw-bold text-uppercase d-block">Tipos de EPIs</small>
+                                    <span id="kpi-estoque-tipos" class="fs-5 fw-bold text-dark">0 itens</span>
+                                </div>
+                                <i class="bi bi-tags-fill fs-3 text-primary opacity-75"></i>
                             </div>
-                            <div class="col-md-3">
-                                <label for="epi-ca" class="form-label fw-semibold">Número do C.A.</label>
-                                <input type="text" id="epi-ca" class="form-control" placeholder="Ex: 12345" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #198754 !important;">
+                            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <small class="text-muted fw-bold text-uppercase d-block">Total em Estoque</small>
+                                    <span id="kpi-estoque-total-un" class="fs-5 fw-bold text-success">0 un.</span>
+                                </div>
+                                <i class="bi bi-boxes fs-3 text-success opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm h-100" style="border-left: 4px solid #dc3545 !important;">
+                            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <small class="text-muted fw-bold text-uppercase d-block">Alerta Estoque Baixo (&lt; 5)</small>
+                                    <span id="kpi-estoque-baixo" class="fs-5 fw-bold text-danger">0 itens</span>
+                                </div>
+                                <i class="bi bi-exclamation-triangle-fill fs-3 text-danger opacity-75"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CARTÃO COMPACTO DE CADASTRO DE NOVO EPI -->
+                <div class="card shadow-sm border-0 mb-3">
+                    <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
+                            <i class="bi bi-plus-square-fill me-2"></i>Cadastrar Novo EPI
+                        </h6>
+                        <span class="badge bg-light text-secondary border">Código Sequencial Automático</span>
+                    </div>
+                    <div class="card-body py-3 px-3">
+                        <form id="form-epi" class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label for="epi-nome" class="form-label small fw-semibold mb-1">Nome do Equipamento</label>
+                                <input type="text" id="epi-nome" class="form-control form-control-sm" placeholder="Ex: Luva PVC Cano Longo" required>
                             </div>
                             <div class="col-md-2">
-                                <label for="epi-qtd" class="form-label fw-semibold">Qtd Inicial</label>
-                                <input type="number" id="epi-qtd" class="form-control" min="0" value="0" required>
+                                <label for="epi-ca" class="form-label small fw-semibold mb-1">Número do C.A.</label>
+                                <input type="text" id="epi-ca" class="form-control form-control-sm" placeholder="Ex: 12345" required>
                             </div>
-                            <div class="col-md-3">
-                                <label for="epi-validade" class="form-label fw-semibold">Validade do Lote/CA</label>
-                                <input type="date" id="epi-validade" class="form-control">
+                            <div class="col-md-2">
+                                <label for="epi-qtd" class="form-label small fw-semibold mb-1">Qtd Inicial</label>
+                                <input type="number" id="epi-qtd" class="form-control form-control-sm" min="0" value="0" required>
                             </div>
-                            <div class="col-12 text-end">
-                                <button type="submit" class="btn btn-camel">
-                                    <i class="bi bi-plus-circle me-1"></i> Cadastrar EPI
+                            <div class="col-md-2">
+                                <label for="epi-validade" class="form-label small fw-semibold mb-1">Validade Lote/CA</label>
+                                <input type="date" id="epi-validade" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-camel btn-sm w-100 py-1 fw-semibold">
+                                    <i class="bi bi-plus-circle me-1"></i> Cadastrar
                                 </button>
                             </div>
                         </form>
                     </div>
                 </div>
 
+                <!-- TABELA COMPACTA E INTERATIVA DO SALDO ATUAL -->
                 <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">Saldo Atual do Estoque</h5>
-                        <div class="input-group" style="max-width: 320px;">
-                            <span class="input-group-text"><i class="bi bi-search"></i></span>
-                            <input type="text" id="filtro-tabela-epi" class="form-control form-control-sm" 
-                                   placeholder="Pesquisar EPI por código ou nome..." oninput="filtrarTabelaEpis()">
+                    <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <h6 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
+                                <i class="bi bi-clipboard-data me-1"></i>Saldo Atual do Estoque
+                            </h6>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" id="btn-filtro-epi-todos" class="btn btn-primary fw-semibold" onclick="definirFiltroStatusEpi('TODOS')">
+                                    Todos
+                                </button>
+                                <button type="button" id="btn-filtro-epi-baixo" class="btn btn-outline-danger fw-semibold" onclick="definirFiltroStatusEpi('BAIXO')">
+                                    <i class="bi bi-exclamation-circle me-1"></i>Estoque Baixo
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="input-group input-group-sm" style="max-width: 320px;">
+                            <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                            <input type="text" id="filtro-tabela-epi" class="form-control" 
+                                   placeholder="Pesquisar por código, nome ou C.A..." oninput="filtrarTabelaEpis()">
                         </div>
                     </div>
-                    <div class="card-body table-responsive">
-                        <table class="table table-hover align-middle">
+
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Código</th>
-                                    <th>Equipamento</th>
-                                    <th>C.A.</th>
-                                    <th>Validade</th>
-                                    <th>Em Estoque</th>
-                                    <th>Ação</th>
+                                    <th class="ps-3 py-2">Código</th>
+                                    <th class="py-2">Equipamento</th>
+                                    <th class="py-2">C.A.</th>
+                                    <th class="py-2">Validade</th>
+                                    <th class="text-center py-2">Em Estoque</th>
+                                    <th class="text-center pe-3 py-2" style="width: 170px;">Ações</th>
                                 </tr>
                             </thead>
                             <tbody id="tabela-epis"></tbody>

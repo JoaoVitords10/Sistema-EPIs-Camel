@@ -315,6 +315,19 @@ router.patch('/epis/:id/repor', verificarToken, async (req, res) => {
     }
 });
 
+router.delete('/epis/:id', autenticarToken, async (req, res) => {
+    try {
+        const epiRemovido = await Epi.findByIdAndDelete(req.params.id);
+        if (!epiRemovido) {
+            return res.status(404).json({ erro: 'EPI não encontrado no estoque.' });
+        }
+        res.json({ mensagem: `EPI "${epiRemovido.nome}" removido com sucesso!` });
+    } catch (error) {
+        console.error('Erro ao excluir EPI:', error);
+        res.status(500).json({ erro: 'Erro interno ao tentar excluir o EPI.' });
+    }
+});
+
 // ============================================================================
 // 5. MOVIMENTAÇÃO: ENTREGA, DEVOLUÇÃO E DEVOLUÇÃO/ENTREGA SIMULTÂNEA
 // ============================================================================
