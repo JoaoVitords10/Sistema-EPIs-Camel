@@ -426,6 +426,21 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
 // 4. GESTÃO DE ESTOQUE DE EPIs (CÓDIGO SEQUENCIAL E PESQUISA)
 // ============================================================================
 let filtroStatusEpiAtual = 'TODOS';
+let detalhesEstoqueBaixoAberto = false;
+
+function alternarDetalhesEstoqueBaixo() {
+    const painel = document.getElementById('painel-detalhes-estoque-baixo');
+    const seta = document.getElementById('icone-seta-alerta');
+    detalhesEstoqueBaixoAberto = !detalhesEstoqueBaixoAberto;
+
+    if (detalhesEstoqueBaixoAberto) {
+        painel.classList.remove('oculto');
+        if (seta) seta.classList.replace('bi-chevron-down', 'bi-chevron-up');
+    } else {
+        painel.classList.add('oculto');
+        if (seta) seta.classList.replace('bi-chevron-up', 'bi-chevron-down');
+    }
+}
 
 function definirFiltroStatusEpi(status) {
     filtroStatusEpiAtual = status;
@@ -459,15 +474,46 @@ async function carregarEpis() {
 function atualizarIndicadoresEstoque(lista) {
     const totalTipos = lista.length;
     const totalUnidades = lista.reduce((soma, item) => soma + Number(item.quantidadeEstoque || 0), 0);
-    const totalBaixo = lista.filter(item => Number(item.quantidadeEstoque || 0) < 5).length;
+    const itensCriticos = lista.filter(item => Number(item.quantidadeEstoque || 0) < 5);
 
     const elTipos = document.getElementById('kpi-estoque-tipos');
     const elTotal = document.getElementById('kpi-estoque-total-un');
     const elBaixo = document.getElementById('kpi-estoque-baixo');
+    const containerCriticos = document.getElementById('lista-itens-criticos');
 
-    if (elTipos) elTipos.textContent = `${totalTipos} itens`;
-    if (elTotal) elTotal.textContent = `${totalUnidades} un.`;
-    if (elBaixo) elBaixo.textContent = `${totalBaixo} itens`;
+    if (elTipos) elTipos.textContent = `${totalTipos} ITENS`;
+    if (elTotal) elTotal.textContent = `${totalUnidades} UN.`;
+    if (elBaixo) {
+        elBaixo.textContent = itensCriticos.length > 0
+            ? `${itensCriticos.length} ITENS (CLIQUE P/ VER)`
+            : '0 ITENS (ESTOQUE OK)';
+    }
+
+    if (containerCriticos) {
+        containerCriticos.innerHTML = '';
+        if (itensCriticos.length === 0) {
+            containerCriticos.innerHTML = '<span class="small fw-bold text-success"><i class="bi bi-check-circle-fill me-1"></i>NENHUM ITEM ABAIXO DE 5 UNIDADES NO MOMENTO!</span>';
+        } else {
+            itensCriticos.forEach(item => {
+                const cod = String(item.codigo || '-----').toUpperCase();
+                const nome = String(item.nome || '').toUpperCase();
+                const qtd = Number(item.quantidadeEstoque || 0);
+                const nomeSeguro = nome.replace(/'/g, "\\'");
+
+                containerCriticos.innerHTML += `
+                    <div class="bg-white border border-danger rounded px-2 py-1 d-flex align-items-center gap-2 shadow-sm">
+                        <span class="badge bg-dark">${cod}</span>
+                        <span class="small fw-bold text-dark">${nome}</span>
+                        <span class="badge bg-danger fw-bold">RESTAM: ${qtd} UN.</span>
+                        <button type="button" class="btn btn-success btn-sm py-0 px-2 fw-bold" 
+                                onclick="reporEstoque('${item._id}', '${nomeSeguro}')">
+                            + REPOR
+                        </button>
+                    </div>
+                `;
+            });
+        }
+    }
 }
 
 function renderizarTabelaEpis(lista) {
@@ -475,7 +521,7 @@ function renderizarTabelaEpis(lista) {
     tbody.innerHTML = '';
 
     if (lista.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3 text-muted">Nenhum EPI encontrado para este filtro.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-3 fw-bold text-muted">NENHUM EPI ENCONTRADO PARA ESTE FILTRO.</td></tr>';
         return;
     }
 
@@ -486,26 +532,28 @@ function renderizarTabelaEpis(lista) {
 
         const qtd = Number(epi.quantidadeEstoque || 0);
         const badgeSaldo = qtd < 5
-            ? `<span class="badge bg-danger px-2 py-1"><i class="bi bi-exclamation-triangle me-1"></i>${qtd} un.</span>`
-            : `<span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1 fw-bold">${qtd} un.</span>`;
+            ? `<span class="badge bg-danger px-2 py-1 fw-bold"><i class="bi bi-exclamation-triangle me-1"></i>${qtd} UN.</span>`
+            : `<span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1 fw-bold">${qtd} UN.</span>`;
 
-        const codFormatado = epi.codigo || '-----';
-        const nomeSeguro = epi.nome.replace(/'/g, "\\'");
+        const codFormatado = String(epi.codigo || '-----').toUpperCase();
+        const nomeFormatado = String(epi.nome || '').toUpperCase();
+        const caFormatado = String(epi.ca || '-----').toUpperCase();
+        const nomeSeguro = nomeFormatado.replace(/'/g, "\\'");
 
         tbody.innerHTML += `
             <tr>
-                <td class="ps-3"><span class="badge bg-dark">${codFormatado}</span></td>
-                <td><strong>${epi.nome}</strong></td>
-                <td><span class="text-muted fw-semibold">${epi.ca}</span></td>
-                <td class="small">${validadeFormatada}</td>
+                <td class="ps-3"><span class="badge bg-dark fw-bold">${codFormatado}</span></td>
+                <td><strong>${nomeFormatado}</strong></td>
+                <td><span class="badge bg-light text-dark border fw-bold">${caFormatado}</span></td>
+                <td class="small fw-bold">${validadeFormatada}</td>
                 <td class="text-center">${badgeSaldo}</td>
                 <td class="text-center pe-3">
                     <div class="btn-group btn-group-sm" role="group">
-                        <button type="button" class="btn btn-outline-success fw-semibold" onclick="reporEstoque('${epi._id}', '${nomeSeguro}')" title="Adicionar unidades ao estoque">
-                            <i class="bi bi-plus-lg"></i> Repor
+                        <button type="button" class="btn btn-outline-success fw-bold" onclick="reporEstoque('${epi._id}', '${nomeSeguro}')" title="Adicionar unidades">
+                            <i class="bi bi-plus-lg"></i> REPOR
                         </button>
-                        <button type="button" class="btn btn-outline-danger fw-semibold" onclick="removerEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}')" title="Excluir item cadastrado errado">
-                            <i class="bi bi-trash"></i> Excluir
+                        <button type="button" class="btn btn-outline-danger fw-bold" onclick="removerEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}')" title="Excluir item">
+                            <i class="bi bi-trash"></i> EXCLUIR
                         </button>
                     </div>
                 </td>
@@ -518,8 +566,10 @@ function atualizarDatalistEpis(lista) {
     const datalist = document.getElementById('datalist-epis');
     datalist.innerHTML = '';
     lista.forEach(epi => {
-        const cod = epi.codigo || '00000';
-        datalist.innerHTML += `<option value="${cod} - ${epi.nome} (CA: ${epi.ca}) - Disp: ${epi.quantidadeEstoque}"></option>`;
+        const cod = String(epi.codigo || '00000').toUpperCase();
+        const nome = String(epi.nome || '').toUpperCase();
+        const ca = String(epi.ca || '00000').toUpperCase();
+        datalist.innerHTML += `<option value="${cod} - ${nome} (CA: ${ca}) - DISP: ${epi.quantidadeEstoque}"></option>`;
     });
 }
 
@@ -528,7 +578,7 @@ function filtrarTabelaEpis() {
     const filtrados = listaEpisCache.filter(e => {
         const bateTexto = e.nome.toLowerCase().includes(termo) ||
             (e.codigo && e.codigo.toLowerCase().includes(termo)) ||
-            e.ca.toLowerCase().includes(termo);
+            String(e.ca || '').toLowerCase().includes(termo);
 
         const bateStatus = filtroStatusEpiAtual === 'BAIXO'
             ? Number(e.quantidadeEstoque || 0) < 5
@@ -542,8 +592,7 @@ function filtrarTabelaEpis() {
 document.getElementById('form-epi').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
-        nome: document.getElementById('epi-nome').value,
-        ca: document.getElementById('epi-ca').value,
+        nome: document.getElementById('epi-nome').value.trim().toUpperCase(),
         quantidadeEstoque: Number(document.getElementById('epi-qtd').value),
         validade: document.getElementById('epi-validade').value || null
     };
@@ -556,7 +605,7 @@ document.getElementById('form-epi').addEventListener('submit', async (e) => {
 
     const dados = await res.json();
     if (res.ok) {
-        alert(dados.mensagem || 'EPI cadastrado no estoque!');
+        alert(dados.mensagem || 'EPI CADASTRADO NO ESTOQUE!');
         e.target.reset();
         carregarEpis();
     } else {
@@ -565,7 +614,7 @@ document.getElementById('form-epi').addEventListener('submit', async (e) => {
 });
 
 async function reporEstoque(epiId, nomeEpi) {
-    const qtd = prompt(`Quantas unidades de "${nomeEpi}" chegaram no estoque?`);
+    const qtd = prompt(`QUANTAS UNIDADES DE "${nomeEpi}" CHEGARAM NO ESTOQUE?`);
     if (!qtd || isNaN(qtd) || Number(qtd) <= 0) return;
 
     const res = await fetch(`${API_URL}/epis/${epiId}/repor`, {
@@ -575,15 +624,15 @@ async function reporEstoque(epiId, nomeEpi) {
     });
 
     if (res.ok) {
-        alert('Estoque atualizado!');
+        alert('ESTOQUE ATUALIZADO COM SUCESSO!');
         carregarEpis();
     } else {
-        alert('Erro ao repor estoque.');
+        alert('ERRO AO REPOR ESTOQUE.');
     }
 }
 
 async function removerEpi(epiId, nomeEpi, codigo) {
-    const confirmar = confirm(`Tem certeza que deseja EXCLUIR o item "${nomeEpi}" (Cód: ${codigo})?\n\nUse esta opção apenas se o EPI foi cadastrado incorretamente.`);
+    const confirmar = confirm(`TEM CERTEZA QUE DESEJA EXCLUIR O ITEM "${nomeEpi}" (CÓD: ${codigo})?`);
     if (!confirmar) return;
 
     try {
@@ -594,14 +643,14 @@ async function removerEpi(epiId, nomeEpi, codigo) {
 
         const dados = await res.json();
         if (res.ok) {
-            alert(dados.mensagem || 'EPI removido com sucesso!');
+            alert(dados.mensagem || 'EPI REMOVIDO COM SUCESSO!');
             carregarEpis();
         } else {
-            alert(dados.erro || 'Não foi possível excluir o EPI.');
+            alert(dados.erro || 'NÃO FOI POSSÍVEL EXCLUIR O EPI.');
         }
     } catch (error) {
         console.error('Erro ao excluir EPI:', error);
-        alert('Erro de conexão ao tentar excluir o EPI.');
+        alert('ERRO DE CONEXÃO AO TENTAR EXCLUIR O EPI.');
     }
 }
 

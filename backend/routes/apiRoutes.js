@@ -267,28 +267,57 @@ router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
     }
 });
 
+// FUNÇÃO AUXILIAR: GERA NÚMERO DE C.A. ÚNICO AUTOMÁTICO (5 DÍGITOS)
 // ============================================================================
-// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial Automático 00001)
+async function gerarProximoCaUnico() {
+    const registros = await EPI.find({}, { ca: 1 });
+    const usados = new Set();
+    let maiorNumero = 31500; // Base inicial padrão para C.A.s gerados
+
+    registros.forEach(item => {
+        if (item.ca && /^\d+$/.test(String(item.ca).trim())) {
+            const num = parseInt(String(item.ca).trim(), 10);
+            usados.add(num);
+            if (num > maiorNumero) maiorNumero = num;
+        }
+    });
+
+    let candidato = maiorNumero + 1;
+    while (usados.has(candidato)) {
+        candidato++;
+    }
+    return String(candidato).padStart(5, '0');
+}
+
+// ============================================================================
+// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial Automático 00001 + Exclusão)
 // ============================================================================
 router.post('/epis', verificarToken, async (req, res) => {
     try {
         const { nome, ca, quantidadeEstoque, validade } = req.body;
+        if (!nome || !nome.trim()) {
+            return res.status(400).json({ erro: 'INFORME O NOME DO EQUIPAMENTO.' });
+        }
+
         const novoCodigo = await gerarProximoSequencialEpi();
+        const novoCa = (ca && String(ca).trim())
+            ? String(ca).trim().toUpperCase()
+            : await gerarProximoCaUnico();
 
         const novoEpi = await EPI.create({
             codigo: novoCodigo,
-            nome: nome.trim(),
-            ca: ca.trim(),
-            quantidadeEstoque: Number(quantidadeEstoque),
+            nome: nome.trim().toUpperCase(),
+            ca: novoCa,
+            quantidadeEstoque: Number(quantidadeEstoque || 0),
             validade: validade || null
         });
 
         res.status(201).json({
-            mensagem: `EPI cadastrado com código ${novoCodigo}!`,
+            mensagem: `EPI "${novoEpi.nome}" CADASTRADO! CÓDIGO: ${novoCodigo} | C.A.: ${novoCa}`,
             epi: novoEpi
         });
     } catch (error) {
-        res.status(400).json({ erro: 'Erro ao cadastrar EPI: ' + error.message });
+        res.status(400).json({ erro: 'ERRO AO CADASTRAR EPI: ' + error.message });
     }
 });
 
@@ -297,7 +326,7 @@ router.get('/epis', verificarToken, async (req, res) => {
         const epis = await EPI.find().sort({ codigo: 1, nome: 1 });
         res.json(epis);
     } catch (error) {
-        res.status(500).json({ erro: 'Erro ao listar EPIs.' });
+        res.status(500).json({ erro: 'ERRO AO LISTAR EPIS.' });
     }
 });
 
@@ -311,20 +340,20 @@ router.patch('/epis/:id/repor', verificarToken, async (req, res) => {
         );
         res.json(epi);
     } catch (error) {
-        res.status(400).json({ erro: 'Erro ao atualizar estoque.' });
+        res.status(400).json({ erro: 'ERRO AO ATUALIZAR ESTOQUE.' });
     }
 });
 
-router.delete('/epis/:id', autenticarToken, async (req, res) => {
+router.delete('/epis/:id', verificarToken, async (req, res) => {
     try {
-        const epiRemovido = await Epi.findByIdAndDelete(req.params.id);
+        const epiRemovido = await EPI.findByIdAndDelete(req.params.id);
         if (!epiRemovido) {
-            return res.status(404).json({ erro: 'EPI não encontrado no estoque.' });
+            return res.status(404).json({ erro: 'EPI NÃO ENCONTRADO NO ESTOQUE.' });
         }
-        res.json({ mensagem: `EPI "${epiRemovido.nome}" removido com sucesso!` });
+        res.json({ mensagem: `EPI "${epiRemovido.nome}" REMOVIDO COM SUCESSO!` });
     } catch (error) {
         console.error('Erro ao excluir EPI:', error);
-        res.status(500).json({ erro: 'Erro interno ao tentar excluir o EPI.' });
+        res.status(500).json({ erro: 'ERRO INTERNO AO TENTAR EXCLUIR O EPI.' });
     }
 });
 

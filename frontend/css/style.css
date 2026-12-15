@@ -621,3 +621,27 @@ tr:hover {
     flex-shrink: 0;
     margin-top: auto;
 }
+
+/* ============================================================================
+   PADRONIZAÇÃO GLOBAL EM CAIXA ALTA (CAPS LOCK) E NEGRITO NOS CADASTROS
+   ============================================================================ */
+#painel-principal input[type="text"],
+#painel-principal select,
+.input-caps,
+.tabela-compacta-caps td,
+.tabela-compacta-caps th,
+#tabela-tecnicos td,
+#tabela-funcionarios td {
+    text-transform: uppercase !important;
+    font-weight: 700 !important;
+}
+
+.card-alerta-clicavel {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.card-alerta-clicavel:hover {
+    transform: translateY(-2px);
+    background-color: #fff5f5 !important;
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.22) !important;
+}
