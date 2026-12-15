@@ -414,7 +414,52 @@
             <!-- ========================================================== -->
             <section id="aba-relatorio" class="aba-conteudo oculto">
                 <div class="card shadow-sm border-0 mb-4 no-print">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
+                            <i class="bi bi-file-earmark-spreadsheet me-2"></i>Consultar Relatório de Movimentações
+                        </h5>
+                    </div>
                     <div class="card-body d-flex gap-3 align-items-end flex-wrap">
+                        <!-- Filtro de Dia -->
+                        <div>
+                            <label for="rel-dia" class="form-label fw-semibold">Dia</label>
+                            <select id="rel-dia" class="form-select">
+                                <option value="">Todos os dias (Mês inteiro)</option>
+                                <option value="1">01</option>
+                                <option value="2">02</option>
+                                <option value="3">03</option>
+                                <option value="4">04</option>
+                                <option value="5">05</option>
+                                <option value="6">06</option>
+                                <option value="7">07</option>
+                                <option value="8">08</option>
+                                <option value="9">09</option>
+                                <option value="10">10</option>
+                                <option value="11">11</option>
+                                <option value="12">12</option>
+                                <option value="13">13</option>
+                                <option value="14">14</option>
+                                <option value="15">15</option>
+                                <option value="16">16</option>
+                                <option value="17">17</option>
+                                <option value="18">18</option>
+                                <option value="19">19</option>
+                                <option value="20">20</option>
+                                <option value="21">21</option>
+                                <option value="22">22</option>
+                                <option value="23">23</option>
+                                <option value="24">24</option>
+                                <option value="25">25</option>
+                                <option value="26">26</option>
+                                <option value="27">27</option>
+                                <option value="28">28</option>
+                                <option value="29">29</option>
+                                <option value="30">30</option>
+                                <option value="31">31</option>
+                            </select>
+                        </div>
+
+                        <!-- Filtro de Mês -->
                         <div>
                             <label for="rel-mes" class="form-label fw-semibold">Mês</label>
                             <select id="rel-mes" class="form-select">
@@ -432,31 +477,46 @@
                                 <option value="12">Dezembro</option>
                             </select>
                         </div>
-                        <div>
+
+                        <!-- Filtro de Ano -->
+                        <div style="max-width: 110px;">
                             <label for="rel-ano" class="form-label fw-semibold">Ano</label>
                             <input type="number" id="rel-ano" class="form-control" value="2026" min="2024" max="2035">
                         </div>
-                        <button onclick="carregarRelatorio()" class="btn btn-camel">
-                            <i class="bi bi-funnel me-1"></i> Gerar Relatório
+
+                        <!-- Botões de Ação -->
+                        <button onclick="carregarRelatorio()" class="btn btn-camel fw-semibold">
+                            <i class="bi bi-search me-1"></i> Gerar Relatório
                         </button>
-                        <button onclick="window.print()" class="btn btn-danger fw-bold">
-                            <i class="bi bi-printer me-1"></i> Imprimir / Salvar PDF
+
+                        <button id="btn-exportar-excel" onclick="exportarRelatorioExcel()" class="btn btn-success fw-semibold oculto">
+                            <i class="bi bi-file-earmark-excel me-1"></i> Baixar Excel (.xlsx)
+                        </button>
+
+                        <button id="btn-imprimir-pdf" onclick="window.print()" class="btn btn-danger fw-semibold oculto">
+                            <i class="bi bi-printer me-1"></i> Imprimir / PDF
                         </button>
                     </div>
                 </div>
 
-                <div class="card shadow-sm border-0 area-impressao">
+                <!-- Cartão do Relatório (Começa OCULTO / Arquivado até clicar em Gerar Relatório) -->
+                <div id="card-resultado-relatorio" class="card shadow-sm border-0 area-impressao oculto">
                     <div class="card-body">
-                        <div class="cabecalho-relatorio">
-                            <img src="./img/logoSite.webp" alt="Logo Camel" class="logo-relatorio" onerror="this.style.display='none'">
-                            <div>
-                                <h4 class="fw-bold mb-1" style="color: var(--cor-primaria);">Relatório Mensal de Movimentação de EPIs - Camel</h4>
-                                <p id="relatorio-periodo" class="text-muted mb-0">Período: --/----</p>
+                        <div class="cabecalho-relatorio d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <img src="./img/logoSite.webp" alt="Logo Camel" class="logo-relatorio" onerror="this.style.display='none'">
+                                <div>
+                                    <h4 class="fw-bold mb-1" style="color: var(--cor-primaria);">Relatório de Movimentação de EPIs - Camel</h4>
+                                    <p id="relatorio-periodo" class="text-muted mb-0">Período: --/----</p>
+                                </div>
                             </div>
+                            <button onclick="fecharRelatorio()" class="btn btn-outline-secondary btn-sm no-print">
+                                <i class="bi bi-eye-slash me-1"></i> Ocultar Relatório
+                            </button>
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-bordered table-sm align-middle">
+                            <table id="tabela-exportacao-excel" class="table table-bordered table-sm align-middle">
                                 <thead class="table-light">
                                     <tr>
                                         <th>Data e Hora</th>
@@ -480,7 +540,11 @@
         </main>
     </div>
 
+    <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Biblioteca SheetJS para exportação real em Excel (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Lógica do Sistema -->
     <script src="./js/app.js"></script>
 </body>
 </html>
