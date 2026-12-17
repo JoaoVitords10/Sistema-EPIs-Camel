@@ -237,6 +237,15 @@ function aplicarPermissoesNaInterface() {
         } else {
             btnEl.classList.add('oculto');
         }
+
+        const btnLimparHist = document.getElementById('btn-limpar-historico');
+    if (btnLimparHist) {
+        if (isAdmin) {
+            btnLimparHist.classList.remove('oculto');
+        } else {
+            btnLimparHist.classList.add('oculto');
+        }
+    }
     });
 
     if (primeiraAbaLiberada) {
@@ -1248,6 +1257,69 @@ async function salvarPermissoesColaborador(funcId) {
         } else {
             alert(dados.erro || 'ERRO AO SALVAR PERMISSÕES.');
         }
+    } catch (error) {
+        alert('ERRO DE CONEXÃO COM O SERVIDOR.');
+    }
+}
+
+// 8. LIMPEZA DE HISTÓRICO DE MOVIMENTAÇÕES (EXCLUSIVO ADMIN)
+// ============================================================================
+let modalLimparInstance = null;
+
+function abrirModalLimparHistorico() {
+    const isAdmin = localStorage.getItem('tecnico_is_admin') === 'true';
+    if (!isAdmin) {
+        return alert('ACESSO RESTRITO AO ADMINISTRADOR DO SISTEMA.');
+    }
+
+    const dia = document.getElementById('rel-dia').value;
+    const mes = String(document.getElementById('rel-mes').value).padStart(2, '0');
+    const ano = document.getElementById('rel-ano').value;
+
+    const textoPeriodo = dia
+        ? `Dia ${String(dia).padStart(2, '0')}/${mes}/${ano}`
+        : `Mês inteiro de ${mes}/${ano}`;
+
+    document.getElementById('texto-periodo-exclusao').innerHTML =
+        `Serão removidos apenas os registros de: <strong>${textoPeriodo}</strong>`;
+
+    const modalEl = document.getElementById('modalLimparHistorico');
+    modalLimparInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modalLimparInstance.show();
+}
+
+async function executarLimpezaHistorico(modo) {
+    const dia = document.getElementById('rel-dia').value;
+    const mes = document.getElementById('rel-mes').value;
+    const ano = document.getElementById('rel-ano').value;
+
+    const msgConfirmacao = modo === 'TUDO'
+        ? 'ATENÇÃO MÁXIMA!\n\nDeseja realmente EXCLUIR TODO O HISTÓRICO de movimentações de TODAS as datas?\n\nEssa ação NÃO pode ser desfeita.'
+        : `Confirmar a exclusão das movimentações do período selecionado nos filtros?`;
+
+    if (!confirm(msgConfirmacao)) return;
+
+    const params = modo === 'TUDO'
+        ? 'modo=TUDO'
+        : `modo=PERIODO&dia=${dia}&mes=${mes}&ano=${ano}`;
+
+    try {
+        const res = await fetch(`${API_URL}/relatorios?${params}`, {
+            method: 'DELETE',
+            headers: getHeaders()
+        });
+
+        const dados = await res.json();
+
+        if (!res.ok) {
+            alert(dados.erro || 'ERRO AO LIMPAR HISTÓRICO.');
+            return;
+        }
+
+        alert(dados.mensagem || 'HISTÓRICO LIMPO COM SUCESSO!');
+
+        if (modalLimparInstance) modalLimparInstance.hide();
+        fecharRelatorio();
     } catch (error) {
         alert('ERRO DE CONEXÃO COM O SERVIDOR.');
     }

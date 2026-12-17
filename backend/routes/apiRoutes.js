@@ -653,4 +653,53 @@ router.get('/relatorios', verificarToken, async (req, res) => {
     }
 });
 
+// EXCLUSÃO DE HISTÓRICO DE MOVIMENTAÇÕES (EXCLUSIVO ADMIN)
+// ============================================================================
+router.delete('/relatorios', verificarToken, verificarAdmin, async (req, res) => {
+    try {
+        const { modo, dia, mes, ano } = req.query;
+
+        // OPÇÃO 2: LIMPAR TODO O HISTÓRICO DE TODAS AS DATAS
+        if (modo === 'TUDO') {
+            const resultado = await Movimentacao.deleteMany({});
+            return res.json({
+                mensagem: `TODO O HISTÓRICO FOI LIMPO! (${resultado.deletedCount} registros removidos.)`,
+                removidos: resultado.deletedCount
+            });
+        }
+
+        // OPÇÃO 1: LIMPAR POR DATA SELECIONADA (DIA ESPECÍFICO OU MÊS INTEIRO)
+        const mesNum = parseInt(mes);
+        const anoNum = parseInt(ano);
+        const diaNum = parseInt(dia);
+
+        if (!mesNum || !anoNum) {
+            return res.status(400).json({ erro: 'INFORME O MÊS E O ANO PARA LIMPAR O PERÍODO.' });
+        }
+
+        let dataInicio, dataFim, textoPeriodo;
+
+        if (diaNum && diaNum >= 1 && diaNum <= 31) {
+            dataInicio = new Date(anoNum, mesNum - 1, diaNum, 0, 0, 0);
+            dataFim = new Date(anoNum, mesNum - 1, diaNum, 23, 59, 59);
+            textoPeriodo = `${String(diaNum).padStart(2, '0')}/${String(mesNum).padStart(2, '0')}/${anoNum}`;
+        } else {
+            dataInicio = new Date(anoNum, mesNum - 1, 1, 0, 0, 0);
+            dataFim = new Date(anoNum, mesNum, 0, 23, 59, 59);
+            textoPeriodo = `${String(mesNum).padStart(2, '0')}/${anoNum}`;
+        }
+
+        const resultado = await Movimentacao.deleteMany({
+            dataHora: { $gte: dataInicio, $lte: dataFim }
+        });
+
+        return res.json({
+            mensagem: `HISTÓRICO DE ${textoPeriodo} LIMPO COM SUCESSO! (${resultado.deletedCount} registros removidos.)`,
+            removidos: resultado.deletedCount
+        });
+    } catch (error) {
+        res.status(500).json({ erro: 'ERRO AO LIMPAR HISTÓRICO: ' + error.message });
+    }
+});
+
 module.exports = router;
