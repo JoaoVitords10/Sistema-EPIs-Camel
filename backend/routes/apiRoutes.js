@@ -27,22 +27,22 @@ function verificarToken(req, res, next) {
 // FUNÇÕES AUXILIARES: SEQUENCIAL DE EPI (00001) E MATRÍCULA FUNCIONÁRIO (1..100)
 // ============================================================================
 async function gerarProximoSequencialEpi() {
-    const registros = await EPI.find({}, { codigo: 1 });
+    const epis = await EPI.find({}, { codigo: 1 });
     let maiorNumero = 0;
 
-    registros.forEach(item => {
-        const valor = item.codigo;
-        if (valor && /^\d+$/.test(valor)) {
-            const num = parseInt(valor, 10);
+    epis.forEach(item => {
+        if (item.codigo && /^\d+$/.test(String(item.codigo).trim())) {
+            const num = parseInt(String(item.codigo).trim(), 10);
             if (num > maiorNumero) maiorNumero = num;
         }
     });
 
     const proximo = maiorNumero + 1;
-    if (proximo > 99999) {
-        throw new Error('Limite máximo de 99999 EPIs atingido.');
+    if (proximo > 1000) {
+        throw new Error('LIMITE MÁXIMO DE 1.000 EPIS CADASTRADOS ATINGIDO.');
     }
-    return String(proximo).padStart(5, '0');
+
+    return String(proximo); // Retorna "1", "2", "3" ... "1000"
 }
 
 // Gera matrícula numérica simples de 1 a 100 (Matrícula 0 é exclusiva do ADMIN)
@@ -323,7 +323,13 @@ router.post('/epis', verificarToken, async (req, res) => {
 
 router.get('/epis', verificarToken, async (req, res) => {
     try {
-        const epis = await EPI.find().sort({ codigo: 1, nome: 1 });
+        const epis = await EPI.find();
+        epis.sort((a, b) => {
+            const numA = parseInt(String(a.codigo || '0'), 10);
+            const numB = parseInt(String(b.codigo || '0'), 10);
+            if (numA !== numB) return numA - numB;
+            return String(a.nome || '').localeCompare(String(b.nome || ''));
+        });
         res.json(epis);
     } catch (error) {
         res.status(500).json({ erro: 'ERRO AO LISTAR EPIS.' });

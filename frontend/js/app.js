@@ -672,18 +672,29 @@ function renderizarSugestoesEpi(termo = '', tipoCampo = 'principal') {
     if (!ul) return;
 
     const busca = termo.trim().toLowerCase();
-    const filtrados = listaEpisCache.filter(e =>
-        (e.codigo && e.codigo.toLowerCase().includes(busca)) ||
-        e.nome.toLowerCase().includes(busca) ||
-        String(e.ca || '').toLowerCase().includes(busca)
-    );
+    const isApenasNumero = /^\d+$/.test(busca);
+
+    const filtrados = listaEpisCache.filter(e => {
+        if (!busca) return true;
+
+        const codLimpo = String(parseInt(String(e.codigo || '0'), 10)); // Normaliza "00010" -> "10"
+        const nomeLimpo = String(e.nome || '').toLowerCase();
+
+        // Se digitou apenas número, busca somente no código sequencial (ex: "10" -> só código 10)
+        if (isApenasNumero) {
+            return codLimpo === busca || codLimpo.startsWith(busca);
+        }
+
+        // Se digitou texto, busca no nome do EPI ou no código
+        return nomeLimpo.includes(busca) || codLimpo === busca;
+    });
 
     ul.innerHTML = '';
     if (filtrados.length === 0) {
         ul.innerHTML = '<li class="sem-resultado">NENHUM EPI ENCONTRADO</li>';
     } else {
         filtrados.forEach(epi => {
-            const cod = String(epi.codigo || '00000').toUpperCase();
+            const cod = String(parseInt(String(epi.codigo || '0'), 10)); // Exibe "1", "2", "10"...
             const nome = String(epi.nome || '').toUpperCase();
             const ca = String(epi.ca || '00000').toUpperCase();
             const li = document.createElement('li');
@@ -749,28 +760,30 @@ function resolverSelecaoEpi(textoDigitado, tipoCampo) {
     const termo = textoDigitado.trim().toLowerCase();
     if (!termo) return;
 
-    let encontrado = listaEpisCache.find(e =>
-        e.codigo && (e.codigo.toLowerCase() === termo || termo.startsWith(e.codigo.toLowerCase() + ' -'))
-    );
+    let encontrado = listaEpisCache.find(e => {
+        const codLimpo = String(parseInt(String(e.codigo || '0'), 10));
+        return codLimpo === termo || termo.startsWith(codLimpo + ' -') || String(e.codigo || '').toLowerCase() === termo;
+    });
+
     if (!encontrado) {
-        encontrado = listaEpisCache.find(e => e.nome.toLowerCase().includes(termo) || String(e.ca || '').toLowerCase() === termo);
+        encontrado = listaEpisCache.find(e => String(e.nome || '').toLowerCase().includes(termo));
     }
 
     if (encontrado) {
-        const cod = encontrado.codigo || '00000';
-        const textoCompleto = `${cod} - ${encontrado.nome} (CA: ${encontrado.ca}) - Disp: ${encontrado.quantidadeEstoque}`;
+        const cod = String(parseInt(String(encontrado.codigo || '0'), 10));
+        const textoCompleto = `${cod} - ${encontrado.nome} (CA: ${encontrado.ca}) - DISP: ${encontrado.quantidadeEstoque}`;
 
         if (tipoCampo === 'dev') {
             document.getElementById('mov-epi-devolucao').value = encontrado._id;
             document.getElementById('busca-mov-epi-dev').value = textoCompleto;
             const badge = document.getElementById('badge-epi-dev-selecionado');
-            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> Devolvendo: [${cod}] ${encontrado.nome}`;
+            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> DEVOLVENDO: [${cod}] ${encontrado.nome}`;
             badge.classList.remove('oculto');
         } else {
             document.getElementById('mov-epi').value = encontrado._id;
             document.getElementById('busca-mov-epi').value = textoCompleto;
             const badge = document.getElementById('badge-epi-selecionado');
-            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> Selecionado: [${cod}] ${encontrado.nome} (Saldo: ${encontrado.quantidadeEstoque})`;
+            badge.innerHTML = `<i class="bi bi-check-circle-fill"></i> SELECIONADO: [${cod}] ${encontrado.nome} (SALDO: ${encontrado.quantidadeEstoque})`;
             badge.classList.remove('oculto');
         }
     }
