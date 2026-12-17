@@ -188,8 +188,7 @@
             </nav>
 
             <div class="navbar-usuario">
-                <span id="nome-tecnico-logado" class="badge bg-light text-dark py-2 px-3">Técnico</span>
-                <button onclick="fazerLogout()" class="btn btn-danger btn-sm fw-bold">
+                <span id="nome-tecnico-logado" class="badge bg-light text-dark py-2 px-3" onclick="abrirAbaMeuPerfil()">Técnico</span>                <button onclick="fazerLogout()" class="btn btn-danger btn-sm fw-bold">
                     <i class="bi bi-box-arrow-right"></i> Sair
                 </button>
             </div>
@@ -863,6 +862,54 @@
                     </div>
                 </div>
             </div>
+
+        <!-- ABA 6: MEU PERFIL (EDIÇÃO EXCLUSIVA DO ADMIN)              -->
+        <!-- ========================================================== -->
+        <section id="aba-meu-perfil" class="aba-conteudo oculto">
+            <div class="card shadow-sm border-0 mx-auto" style="max-width: 600px;">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
+                        <i class="bi bi-person-gear me-2"></i>Editar Meu Perfil (ADMIN)
+                    </h5>
+                    <span class="badge bg-danger">EXCLUSIVO ADMIN</span>
+                </div>
+                <div class="card-body p-4">
+                    <form id="form-meu-perfil" class="row g-3">
+                        <div class="col-12">
+                            <label for="perfil-admin-nome" class="form-label fw-semibold">Alterar Nome</label>
+                            <input type="text" id="perfil-admin-nome" class="form-control" placeholder="Digite o novo nome" required>
+                        </div>
+
+                        <div class="col-12">
+                            <hr class="my-1">
+                            <small class="text-muted">Preencha os campos abaixo apenas se quiser alterar sua senha:</small>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="perfil-admin-nova-senha" class="form-label fw-semibold">Nova Senha</label>
+                            <div class="input-group">
+                                <input type="password" id="perfil-admin-nova-senha" class="form-control" autocomplete="new-password" placeholder="Mín. 4 caracteres" minlength="4">
+                                <button class="btn btn-outline-secondary" type="button" onclick="alternarVisibilidadeSenha('perfil-admin-nova-senha', this)">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label for="perfil-admin-confirma-senha" class="form-label fw-semibold">Confirmar Nova Senha</label>
+                            <input type="password" id="perfil-admin-confirma-senha" class="form-control" autocomplete="new-password" placeholder="Repita a senha" minlength="4">
+                        </div>
+
+                        <div class="col-12 text-end mt-3">
+                            <button type="submit" class="btn btn-camel px-4 py-2 fw-semibold">
+                                <i class="bi bi-check-circle me-1"></i> Salvar Alterações
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
         </main>
     
         <!-- ================================================================== -->

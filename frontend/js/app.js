@@ -256,7 +256,19 @@ function aplicarPermissoesNaInterface() {
 function mostrarPainel(nomeTecnico) {
     document.getElementById('tela-login').classList.add('oculto');
     document.getElementById('painel-principal').classList.remove('oculto');
-    document.getElementById('nome-tecnico-logado').textContent = `Técnico: ${nomeTecnico}`;
+
+    const badgeNome = document.getElementById('nome-tecnico-logado');
+    const isAdmin = localStorage.getItem('tecnico_is_admin') === 'true';
+
+    if (isAdmin) {
+        badgeNome.innerHTML = `<i class="bi bi-pencil-square me-1 text-primary"></i>Técnico: ${nomeTecnico}`;
+        badgeNome.style.cursor = 'pointer';
+        badgeNome.title = 'Clique para editar seu perfil (ADMIN)';
+    } else {
+        badgeNome.textContent = `Técnico: ${nomeTecnico}`;
+        badgeNome.style.cursor = 'default';
+        badgeNome.title = '';
+    }
 
     aplicarPermissoesNaInterface();
     carregarFuncionarios();
@@ -1356,3 +1368,56 @@ async function executarLimpezaHistorico(modo) {
         alert('ERRO DE CONEXÃO COM O SERVIDOR.');
     }
 }
+
+// 9. EDITAR MEU PERFIL (EXCLUSIVO ADMIN - SEM DESLOGAR)
+// ============================================================================
+function abrirAbaMeuPerfil() {
+    const isAdmin = localStorage.getItem('tecnico_is_admin') === 'true';
+    if (!isAdmin) return; // Bloqueia clique para usuários que não são ADMIN
+
+    document.getElementById('perfil-admin-nome').value = localStorage.getItem('tecnico_nome') || '';
+    document.getElementById('perfil-admin-nova-senha').value = '';
+    document.getElementById('perfil-admin-confirma-senha').value = '';
+
+    mudarAba('aba-meu-perfil', null);
+}
+
+document.getElementById('form-meu-perfil').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const novoNome = document.getElementById('perfil-admin-nome').value.trim();
+    const novaSenha = document.getElementById('perfil-admin-nova-senha').value;
+    const confirmaSenha = document.getElementById('perfil-admin-confirma-senha').value;
+
+    if (novaSenha && novaSenha !== confirmaSenha) {
+        return alert('As senhas digitadas não coincidem!');
+    }
+
+    try {
+        const res = await fetch(`${API_URL}/auth/meu-perfil`, {
+            method: 'PATCH',
+            headers: getHeaders(),
+            body: JSON.stringify({ novoNome, novaSenha })
+        });
+
+        const dados = await res.json();
+        if (!res.ok) {
+            return alert(dados.erro || 'Erro ao atualizar perfil.');
+        }
+
+        // Atualiza sessão sem deslogar
+        localStorage.setItem('token_camel', dados.token);
+        localStorage.setItem('tecnico_nome', dados.tecnico.nome);
+
+        const badgeNome = document.getElementById('nome-tecnico-logado');
+        badgeNome.innerHTML = `<i class="bi bi-pencil-square me-1 text-primary"></i>Técnico: ${dados.tecnico.nome}`;
+
+        document.getElementById('perfil-admin-nova-senha').value = '';
+        document.getElementById('perfil-admin-confirma-senha').value = '';
+
+        carregarFuncionarios();
+        alert(dados.mensagem || 'Perfil atualizado com sucesso!');
+    } catch (error) {
+        alert('Erro de conexão com o servidor.');
+    }
+});

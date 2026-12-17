@@ -316,6 +316,68 @@ router.post('/auth/redefinir-senha', async (req, res) => {
     }
 });
 
+// ROTA EXCLUSIVA DO ADMIN: Atualizar próprio Nome e/ou Senha sem deslogar
+router.patch('/auth/meu-perfil', verificarToken, verificarAdmin, async (req, res) => {
+    try {
+        const { novoNome, novaSenha } = req.body;
+        const user = await Usuario.findById(req.Usuario.id);
+
+        if (!user) {
+            return res.status(404).json({ erro: 'Usuário ADMIN não encontrado.' });
+        }
+
+        let alterou = false;
+
+        if (novoNome && novoNome.trim()) {
+            user.nome = novoNome.trim().toUpperCase();
+            alterou = true;
+        }
+
+        if (novaSenha && novaSenha.trim()) {
+            if (novaSenha.trim().length < 4) {
+                return res.status(400).json({ erro: 'A nova senha deve ter no mínimo 4 caracteres.' });
+            }
+            const salt = await bcrypt.genSalt(10);
+            user.senha = await bcrypt.hash(novaSenha.trim(), salt);
+            alterou = true;
+        }
+
+        if (!alterou) {
+            return res.status(400).json({ erro: 'Informe um novo nome ou uma nova senha para salvar.' });
+        }
+
+        await user.save();
+
+        // Gera novo token mantendo a sessão ativa com o nome atualizado
+        const novoToken = jwt.sign(
+            {
+                id: user._id,
+                nome: user.nome,
+                matricula: user.matricula,
+                cargo: 'ADMIN',
+                isAdmin: true
+            },
+            process.env.JWT_SECRET,
+            { expiresIn: '10h' }
+        );
+
+        res.json({
+            mensagem: 'Perfil atualizado com sucesso!',
+            token: novoToken,
+            tecnico: {
+                id: user._id,
+                nome: user.nome,
+                matricula: user.matricula,
+                cargo: 'ADMIN',
+                isAdmin: true,
+                permissoes: montarPermissoesRetorno(user)
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ erro: 'Erro ao atualizar perfil: ' + error.message });
+    }
+});
+
 // ============================================================================
 // 3. GESTÃO DE FUNCIONÁRIOS E PERFIL DE ACESSO
 // ============================================================================
