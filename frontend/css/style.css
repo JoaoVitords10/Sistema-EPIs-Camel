@@ -720,3 +720,33 @@ tr:hover {
 .autocomplete-list::-webkit-scrollbar-thumb:hover {
     background: #7b8498;
 }
+
+/* ============================================================================
+   BOTÕES SWITCH (SIM / NÃO) DA ABA PERFIL DE ACESSO
+   ============================================================================ */
+.switch-acesso {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.switch-acesso input.form-check-input {
+    width: 2.5em;
+    height: 1.3em;
+    cursor: pointer;
+    margin: 0;
+}
+
+.switch-acesso input.form-check-input:checked {
+    background-color: #198754;
+    border-color: #198754;
+}
+
+.switch-acesso .label-status {
+    font-size: 0.72rem;
+    font-weight: 800;
+    min-width: 30px;
+    text-align: left;
+}

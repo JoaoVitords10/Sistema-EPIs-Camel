@@ -7,7 +7,7 @@ const EPI = require('../models/EPI');
 const Usuario = require('../models/Usuario');
 const Movimentacao = require('../models/Movimentacao');
 
-// 1. MIDDLEWARE DE SEGURANÇA (Verifica se o Técnico está logado)
+// 1. MIDDLEWARES DE SEGURANÇA (AUTENTICAÇÃO E PERMISSÃO DE ADMIN)
 // ============================================================================
 function verificarToken(req, res, next) {
     const authHeader = req.headers['authorization'];
@@ -23,8 +23,48 @@ function verificarToken(req, res, next) {
     });
 }
 
+function verificarAdmin(req, res, next) {
+    const isAdmin = req.Usuario && (
+        req.Usuario.cargo === 'ADMIN' ||
+        req.Usuario.isAdmin === true ||
+        String(req.Usuario.matricula || '').trim() === '0' ||
+        String(req.Usuario.matricula || '').trim().toUpperCase() === 'ADMIN'
+    );
+
+    if (!isAdmin) {
+        return res.status(403).json({ erro: 'ACESSO RESTRITO AO ADMINISTRADOR DO SISTEMA.' });
+    }
+    next();
+}
+
+function checarSeAdmin(usuario) {
+    const mat = String(usuario.matricula || '').trim().toUpperCase();
+    return usuario.cargo === 'ADMIN' || mat === '0' || mat === 'ADMIN';
+}
+
+function montarPermissoesRetorno(usuario) {
+    const isAdmin = checarSeAdmin(usuario);
+    if (isAdmin) {
+        return {
+            movimentacao: true,
+            estoque: true,
+            funcionarios: true,
+            relatorio: true,
+            perfilAcesso: true
+        };
+    }
+
+    return {
+        movimentacao: Boolean(usuario.permissoes?.movimentacao),
+        estoque: Boolean(usuario.permissoes?.estoque),
+        funcionarios: Boolean(usuario.permissoes?.funcionarios),
+        relatorio: Boolean(usuario.permissoes?.relatorio),
+        perfilAcesso: false
+    };
+}
+
 // ============================================================================
-// FUNÇÕES AUXILIARES: SEQUENCIAL DE EPI (00001) E MATRÍCULA FUNCIONÁRIO (1..100)
+// FUNÇÕES AUXILIARES: SEQUENCIAL DE EPI (1..1000) E MATRÍCULA FUNC. (1..100)
 // ============================================================================
 async function gerarProximoSequencialEpi() {
     const epis = await EPI.find({}, { codigo: 1 });
@@ -56,7 +96,6 @@ async function gerarMatriculaFuncionario() {
         }
     });
 
-    // Busca o menor número disponível entre 1 e 100
     for (let i = 1; i <= 100; i++) {
         if (!usadas.has(i)) {
             return String(i);
@@ -82,7 +121,14 @@ router.post('/auth/registrar-tecnico', async (req, res) => {
             matricula,
             setor,
             cargo: 'TECNICO',
-            senha: SenhaHash
+            acessoSistema: true,
+            senha: SenhaHash,
+            permissoes: {
+                movimentacao: true,
+                estoque: true,
+                funcionarios: true,
+                relatorio: true
+            }
         });
 
         res.status(201).json({ mensagem: 'Técnico cadastrado com sucesso!', id: novoTecnico._id });
@@ -94,32 +140,59 @@ router.post('/auth/registrar-tecnico', async (req, res) => {
 router.post('/auth/login', async (req, res) => {
     try {
         const { matricula, senha } = req.body;
-        const tecnico = await Usuario.findOne({ matricula: matricula.trim(), cargo: 'TECNICO' });
-        if (!tecnico) {
-            return res.status(404).json({ erro: 'Matrícula de Técnico não encontrada ou sem permissão de acesso.' });
+        const user = await Usuario.findOne({ matricula: matricula.trim() });
+
+        if (!user) {
+            return res.status(404).json({ erro: 'Matrícula não encontrada.' });
         }
-        if (!tecnico.senha) {
+
+        const isAdmin = checarSeAdmin(user);
+
+        // Bloqueia acesso se o ADMIN não liberou "Acesso ao Sistema = SIM"
+        if (!isAdmin && !user.acessoSistema) {
+            return res.status(403).json({
+                erro: 'ACESSO NEGADO. SOLICITE AO ADMINISTRADOR A LIBERAÇÃO DO SEU ACESSO AO SISTEMA.'
+            });
+        }
+
+        if (!user.senha) {
             return res.status(401).json({ erro: 'Primeiro acesso pendente! Clique na aba "Primeiro Acesso" para criar sua senha.' });
         }
 
-        const senhaValida = await bcrypt.compare(senha, tecnico.senha);
+        const senhaValida = await bcrypt.compare(senha, user.senha);
         if (!senhaValida) {
             return res.status(401).json({ erro: 'Senha incorreta.' });
         }
 
         const token = jwt.sign(
-            { id: tecnico._id, nome: tecnico.nome },
+            {
+                id: user._id,
+                nome: user.nome,
+                matricula: user.matricula,
+                cargo: isAdmin ? 'ADMIN' : user.cargo,
+                isAdmin
+            },
             process.env.JWT_SECRET,
             { expiresIn: '10h' }
         );
 
-        res.json({ token, tecnico: { id: tecnico._id, nome: tecnico.nome, matricula: tecnico.matricula } });
+        res.json({
+            token,
+            tecnico: {
+                id: user._id,
+                nome: user.nome,
+                matricula: user.matricula,
+                cargo: isAdmin ? 'ADMIN' : user.cargo,
+                isAdmin,
+                permissoes: montarPermissoesRetorno(user)
+            }
+        });
     } catch (error) {
         res.status(500).json({ erro: 'Erro interno no login' });
     }
 });
 
-// PRIMEIRO ACESSO DO TÉCNICO (Valida matrícula gerada, cria senha e já autentica)
+// PRIMEIRO ACESSO DO TÉCNICO (Valida se o ADMIN liberou acesso antes de criar senha)
 router.post('/auth/primeiro-acesso', async (req, res) => {
     try {
         const { matricula, setor, novaSenha } = req.body;
@@ -128,38 +201,59 @@ router.post('/auth/primeiro-acesso', async (req, res) => {
             return res.status(400).json({ erro: 'Preencha sua matrícula, setor e a senha desejada.' });
         }
 
-        const tecnico = await Usuario.findOne({
+        const user = await Usuario.findOne({
             matricula: matricula.trim(),
-            setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i') },
-            cargo: 'TECNICO'
+            setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i') }
         });
 
-        if (!tecnico) {
+        if (!user) {
             return res.status(404).json({
-                erro: 'Matrícula não encontrada ou não habilitada como Técnico. Solicite ao ADMIN.'
+                erro: 'Matrícula ou setor não encontrados. Confira os dados e tente novamente.'
             });
         }
 
-        if (tecnico.senha) {
+        const isAdmin = checarSeAdmin(user);
+
+        // Trava de segurança: nega criação de senha se acessoSistema for false
+        if (!isAdmin && !user.acessoSistema) {
+            return res.status(403).json({
+                erro: 'ACESSO NEGADO. SEU USUÁRIO NÃO ESTÁ AUTORIZADO A CRIAR SENHA. SOLICITE LIBERAÇÃO AO ADMIN.'
+            });
+        }
+
+        if (user.senha) {
             return res.status(400).json({
-                erro: 'Este técnico já realizou o primeiro acesso! Use a aba "Entrar" ou "Esqueceu a senha?".'
+                erro: 'Este usuário já realizou o primeiro acesso! Use a aba "Entrar" ou "Esqueceu a senha?".'
             });
         }
 
         const salt = await bcrypt.genSalt(10);
-        tecnico.senha = await bcrypt.hash(novaSenha, salt);
-        await tecnico.save();
+        user.senha = await bcrypt.hash(novaSenha, salt);
+        await user.save();
 
         const token = jwt.sign(
-            { id: tecnico._id, nome: tecnico.nome },
+            {
+                id: user._id,
+                nome: user.nome,
+                matricula: user.matricula,
+                cargo: isAdmin ? 'ADMIN' : user.cargo,
+                isAdmin
+            },
             process.env.JWT_SECRET,
             { expiresIn: '10h' }
         );
 
         res.status(201).json({
-            mensagem: `Bem-vindo(a), ${tecnico.nome}! Senha cadastrada e acesso liberado.`,
+            mensagem: `Bem-vindo(a), ${user.nome}! Senha cadastrada e acesso liberado.`,
             token,
-            tecnico: { id: tecnico._id, nome: tecnico.nome, matricula: tecnico.matricula }
+            tecnico: {
+                id: user._id,
+                nome: user.nome,
+                matricula: user.matricula,
+                cargo: isAdmin ? 'ADMIN' : user.cargo,
+                isAdmin,
+                permissoes: montarPermissoesRetorno(user)
+            }
         });
     } catch (error) {
         res.status(500).json({ erro: 'Erro ao validar primeiro acesso: ' + error.message });
@@ -174,19 +268,25 @@ router.post('/auth/redefinir-senha', async (req, res) => {
             return res.status(400).json({ erro: 'Preencha matrícula, setor e a nova senha.' });
         }
 
-        const tecnico = await Usuario.findOne({
+        const user = await Usuario.findOne({
             matricula: matricula.trim(),
-            setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i') },
-            cargo: 'TECNICO'
+            setor: { $regex: new RegExp(`^${setor.trim()}$`, 'i') }
         });
 
-        if (!tecnico) {
-            return res.status(404).json({ erro: 'Técnico não encontrado.' });
+        if (!user) {
+            return res.status(404).json({ erro: 'Usuário não encontrado.' });
+        }
+
+        const isAdmin = checarSeAdmin(user);
+        if (!isAdmin && !user.acessoSistema) {
+            return res.status(403).json({
+                erro: 'ACESSO NEGADO. SOLICITE AO ADMINISTRADOR A LIBERAÇÃO DO SEU ACESSO.'
+            });
         }
 
         const salt = await bcrypt.genSalt(10);
-        tecnico.senha = await bcrypt.hash(novaSenha, salt);
-        await tecnico.save();
+        user.senha = await bcrypt.hash(novaSenha, salt);
+        await user.save();
 
         res.json({ mensagem: 'Senha alterada com Sucesso! Redirecionando para o login...' });
     } catch (error) {
@@ -195,36 +295,35 @@ router.post('/auth/redefinir-senha', async (req, res) => {
 });
 
 // ============================================================================
-// 3. GESTÃO DE FUNCIONÁRIOS (Matrícula 1 a 100 + Listagem + Remoção)
+// 3. GESTÃO DE FUNCIONÁRIOS E PERFIL DE ACESSO (EXCLUSIVO ADMIN)
 // ============================================================================
 router.post('/funcionarios', verificarToken, async (req, res) => {
     try {
-        const { nome, funcao, setor, cargo } = req.body;
+        const { nome, funcao, setor } = req.body;
         if (!nome || !funcao || !setor) {
             return res.status(400).json({ erro: 'Preencha Nome, Função e Setor.' });
         }
 
         const novaMatricula = await gerarMatriculaFuncionario();
 
-        // Reconhece como TECNICO se selecionado no Perfil OU se a função contiver "técnico/tecnico"
-        const funcaoNormalizada = funcao.trim().toLowerCase();
-        const isTecnico = cargo === 'TECNICO' || funcaoNormalizada.includes('técnico') || funcaoNormalizada.includes('tecnico');
-        const perfilFinal = isTecnico ? 'TECNICO' : 'FUNCIONARIO';
-
+        // Todo colaborador nasce como FUNCIONARIO sem acesso ao sistema até o ADMIN liberar na aba Perfil de Acesso
         const funcionario = await Usuario.create({
-            nome: nome.trim(),
+            nome: nome.trim().toUpperCase(),
             matricula: novaMatricula,
-            funcao: funcao.trim(),
-            setor: setor.trim(),
-            cargo: perfilFinal
+            funcao: funcao.trim().toUpperCase(),
+            setor: setor.trim().toUpperCase(),
+            cargo: 'FUNCIONARIO',
+            acessoSistema: false,
+            permissoes: {
+                movimentacao: false,
+                estoque: false,
+                funcionarios: false,
+                relatorio: false
+            }
         });
 
-        const avisoAcesso = perfilFinal === 'TECNICO'
-            ? ' (Acesso ao sistema habilitado via Primeiro Acesso)'
-            : '';
-
         res.status(201).json({
-            mensagem: `Cadastro realizado com matrícula ${novaMatricula}!${avisoAcesso}`,
+            mensagem: `Cadastro realizado com matrícula ${novaMatricula}! (Para liberar acesso ao sistema, utilize a aba Perfil de Acesso)`,
             funcionario
         });
     } catch (error) {
@@ -247,6 +346,51 @@ router.get('/funcionarios', verificarToken, async (req, res) => {
     }
 });
 
+// ROTA EXCLUSIVA DO ADMIN: Atualizar Perfil de Acesso e Permissões de Abas (SIM / NÃO)
+router.patch('/funcionarios/:id/permissoes', verificarToken, verificarAdmin, async (req, res) => {
+    try {
+        const { acessoSistema, permissoes } = req.body;
+        const usuario = await Usuario.findById(req.params.id);
+
+        if (!usuario) {
+            return res.status(404).json({ erro: 'COLABORADOR NÃO ENCONTRADO.' });
+        }
+
+        if (checarSeAdmin(usuario)) {
+            return res.status(400).json({ erro: 'NÃO É PERMITIDO ALTERAR AS PERMISSÕES DO ADMIN PRINCIPAL.' });
+        }
+
+        usuario.acessoSistema = Boolean(acessoSistema);
+        usuario.cargo = usuario.acessoSistema ? 'TECNICO' : 'FUNCIONARIO';
+
+        if (usuario.acessoSistema && permissoes) {
+            usuario.permissoes = {
+                movimentacao: Boolean(permissoes.movimentacao),
+                estoque: Boolean(permissoes.estoque),
+                funcionarios: Boolean(permissoes.funcionarios),
+                relatorio: Boolean(permissoes.relatorio)
+            };
+        } else {
+            // Se acesso ao sistema for NÃO, revoga todas as abas automaticamente
+            usuario.permissoes = {
+                movimentacao: false,
+                estoque: false,
+                funcionarios: false,
+                relatorio: false
+            };
+        }
+
+        await usuario.save();
+
+        res.json({
+            mensagem: `PERMISSÕES DE "${usuario.nome}" ATUALIZADAS COM SUCESSO!`,
+            funcionario: usuario
+        });
+    } catch (error) {
+        res.status(500).json({ erro: 'ERRO AO ATUALIZAR PERMISSÕES: ' + error.message });
+    }
+});
+
 // Rota para remover funcionário ou revogar acesso (com proteção para matrícula 0 / ADMIN)
 router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
     try {
@@ -255,8 +399,7 @@ router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
             return res.status(404).json({ erro: 'Funcionário não encontrado.' });
         }
 
-        const mat = usuario.matricula ? String(usuario.matricula).trim().toUpperCase() : '';
-        if (mat === '0' || mat === 'ADMIN') {
+        if (checarSeAdmin(usuario)) {
             return res.status(403).json({ erro: 'A matrícula 0 (ADMIN) não pode ser removida!' });
         }
 
@@ -267,12 +410,13 @@ router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
     }
 });
 
+// ============================================================================
 // FUNÇÃO AUXILIAR: GERA NÚMERO DE C.A. ÚNICO AUTOMÁTICO (5 DÍGITOS)
 // ============================================================================
 async function gerarProximoCaUnico() {
     const registros = await EPI.find({}, { ca: 1 });
     const usados = new Set();
-    let maiorNumero = 31500; // Base inicial padrão para C.A.s gerados
+    let maiorNumero = 31500;
 
     registros.forEach(item => {
         if (item.ca && /^\d+$/.test(String(item.ca).trim())) {
@@ -290,7 +434,7 @@ async function gerarProximoCaUnico() {
 }
 
 // ============================================================================
-// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial Automático 00001 + Exclusão)
+// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial 1..1000 + Exclusão)
 // ============================================================================
 router.post('/epis', verificarToken, async (req, res) => {
     try {

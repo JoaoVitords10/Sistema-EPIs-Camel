@@ -100,6 +100,8 @@ document.getElementById('form-primeiro-acesso').addEventListener('submit', async
 
         localStorage.setItem('token_camel', dados.token);
         localStorage.setItem('tecnico_nome', dados.tecnico.nome);
+        localStorage.setItem('tecnico_is_admin', String(Boolean(dados.tecnico.isAdmin)));
+        localStorage.setItem('tecnico_permissoes', JSON.stringify(dados.tecnico.permissoes || {}));
 
         setTimeout(() => {
             e.target.reset();
@@ -149,6 +151,8 @@ document.getElementById('form-login').addEventListener('submit', async (e) => {
 
         localStorage.setItem('token_camel', dados.token);
         localStorage.setItem('tecnico_nome', dados.tecnico.nome);
+        localStorage.setItem('tecnico_is_admin', String(Boolean(dados.tecnico.isAdmin)));
+        localStorage.setItem('tecnico_permissoes', JSON.stringify(dados.tecnico.permissoes || {}));
 
         mostrarPainel(dados.tecnico.nome);
     } catch (error) {
@@ -209,11 +213,43 @@ document.getElementById('form-trocar-senha').addEventListener('submit', async (e
     }
 });
 
+function aplicarPermissoesNaInterface() {
+    const isAdmin = localStorage.getItem('tecnico_is_admin') === 'true';
+    const permissoes = JSON.parse(localStorage.getItem('tecnico_permissoes') || '{}');
+
+    const mapaAbas = [
+        { btn: 'btn-nav-movimentacao', aba: 'aba-movimentacao', liberado: isAdmin || permissoes.movimentacao },
+        { btn: 'btn-nav-estoque', aba: 'aba-estoque', liberado: isAdmin || permissoes.estoque },
+        { btn: 'btn-nav-funcionarios', aba: 'aba-funcionarios', liberado: isAdmin || permissoes.funcionarios },
+        { btn: 'btn-nav-relatorio', aba: 'aba-relatorio', liberado: isAdmin || permissoes.relatorio },
+        { btn: 'btn-nav-perfil-acesso', aba: 'aba-perfil-acesso', liberado: isAdmin }
+    ];
+
+    let primeiraAbaLiberada = null;
+
+    mapaAbas.forEach(item => {
+        const btnEl = document.getElementById(item.btn);
+        if (!btnEl) return;
+
+        if (item.liberado) {
+            btnEl.classList.remove('oculto');
+            if (!primeiraAbaLiberada) primeiraAbaLiberada = item;
+        } else {
+            btnEl.classList.add('oculto');
+        }
+    });
+
+    if (primeiraAbaLiberada) {
+        mudarAba(primeiraAbaLiberada.aba, document.getElementById(primeiraAbaLiberada.btn));
+    }
+}
+
 function mostrarPainel(nomeTecnico) {
     document.getElementById('tela-login').classList.add('oculto');
     document.getElementById('painel-principal').classList.remove('oculto');
     document.getElementById('nome-tecnico-logado').textContent = `Técnico: ${nomeTecnico}`;
 
+    aplicarPermissoesNaInterface();
     carregarFuncionarios();
     carregarEpis();
 }
@@ -221,6 +257,8 @@ function mostrarPainel(nomeTecnico) {
 function fazerLogout() {
     localStorage.removeItem('token_camel');
     localStorage.removeItem('tecnico_nome');
+    localStorage.removeItem('tecnico_is_admin');
+    localStorage.removeItem('tecnico_permissoes');
     location.reload();
 }
 
@@ -229,7 +267,7 @@ function mudarAba(idAba, botaoClicado) {
     document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('ativo'));
 
     document.getElementById(idAba).classList.remove('oculto');
-    botaoClicado.classList.add('ativo');
+    if (botaoClicado) botaoClicado.classList.add('ativo');
 
     if (idAba === 'aba-relatorio') {
         fecharRelatorio();
@@ -269,6 +307,7 @@ async function carregarFuncionarios() {
 
         listaFuncionariosCache = await res.json();
         renderizarTabelaFuncionarios(listaFuncionariosCache);
+        renderizarTabelaPerfilAcesso();
     } catch (error) {
         console.error('Erro ao carregar funcionários:', error);
     }
@@ -276,7 +315,7 @@ async function carregarFuncionarios() {
 
 function criarLinhaColaborador(func) {
     const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
-    const isTecnico = func.cargo === 'TECNICO' || isAdmin;
+    const isTecnico = func.cargo === 'TECNICO' || func.acessoSistema || isAdmin;
 
     const badgeMatricula = isAdmin ? 'bg-danger' : (isTecnico ? 'bg-primary' : 'bg-dark');
     const badgePerfil = isAdmin
@@ -312,11 +351,11 @@ function renderizarTabelaFuncionarios(lista) {
     tbodyFuncionarios.innerHTML = '';
 
     const tecnicosEAdmin = lista.filter(f =>
-        f.cargo === 'TECNICO' || f.matricula === '0' || (f.matricula && f.matricula.toUpperCase() === 'ADMIN')
+        f.cargo === 'TECNICO' || f.acessoSistema || f.matricula === '0' || (f.matricula && f.matricula.toUpperCase() === 'ADMIN')
     );
 
     const funcionariosComuns = lista.filter(f =>
-        f.cargo !== 'TECNICO' && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
+        f.cargo !== 'TECNICO' && !f.acessoSistema && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
     );
 
     document.getElementById('contador-tecnicos').textContent = `${tecnicosEAdmin.length} usuário(s)`;
@@ -373,7 +412,7 @@ function filtrarTabelaFuncionarios() {
 
     if (termo.length > 0) {
         const temFuncionarioComum = filtrados.some(f =>
-            f.cargo !== 'TECNICO' && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
+            f.cargo !== 'TECNICO' && !f.acessoSistema && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
         );
         if (temFuncionarioComum) {
             alternarVisibilidadeFuncionarios(true);
@@ -387,7 +426,7 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
         nome: document.getElementById('func-nome').value.trim().toUpperCase(),
         funcao: document.getElementById('func-funcao').value.trim().toUpperCase(),
         setor: document.getElementById('func-setor').value.trim().toUpperCase(),
-        cargo: document.getElementById('func-cargo').value
+        cargo: 'FUNCIONARIO'
     };
 
     const res = await fetch(`${API_URL}/funcionarios`, {
@@ -677,15 +716,13 @@ function renderizarSugestoesEpi(termo = '', tipoCampo = 'principal') {
     const filtrados = listaEpisCache.filter(e => {
         if (!busca) return true;
 
-        const codLimpo = String(parseInt(String(e.codigo || '0'), 10)); // Normaliza "00010" -> "10"
+        const codLimpo = String(parseInt(String(e.codigo || '0'), 10));
         const nomeLimpo = String(e.nome || '').toLowerCase();
 
-        // Se digitou apenas número, busca somente no código sequencial (ex: "10" -> só código 10)
         if (isApenasNumero) {
             return codLimpo === busca || codLimpo.startsWith(busca);
         }
 
-        // Se digitou texto, busca no nome do EPI ou no código
         return nomeLimpo.includes(busca) || codLimpo === busca;
     });
 
@@ -694,7 +731,7 @@ function renderizarSugestoesEpi(termo = '', tipoCampo = 'principal') {
         ul.innerHTML = '<li class="sem-resultado">NENHUM EPI ENCONTRADO</li>';
     } else {
         filtrados.forEach(epi => {
-            const cod = String(parseInt(String(epi.codigo || '0'), 10)); // Exibe "1", "2", "10"...
+            const cod = String(parseInt(String(epi.codigo || '0'), 10));
             const nome = String(epi.nome || '').toUpperCase();
             const ca = String(epi.ca || '00000').toUpperCase();
             const li = document.createElement('li');
@@ -812,7 +849,6 @@ function limparSelecao(alvo) {
     const el = document.getElementById(idInput);
     if (!el) return;
 
-    // Abre o dropdown com barra de rolagem ao clicar/focar
     el.addEventListener('focus', () => {
         fecharTodasSugestoes();
         if (idInput === 'busca-mov-func') renderizarSugestoesFunc(el.value);
@@ -820,14 +856,12 @@ function limparSelecao(alvo) {
         if (idInput === 'busca-mov-epi') renderizarSugestoesEpi(el.value, 'principal');
     });
 
-    // Filtra em tempo real conforme digita
     el.addEventListener('input', () => {
         if (idInput === 'busca-mov-func') renderizarSugestoesFunc(el.value);
         if (idInput === 'busca-mov-epi-dev') renderizarSugestoesEpi(el.value, 'dev');
         if (idInput === 'busca-mov-epi') renderizarSugestoesEpi(el.value, 'principal');
     });
 
-    // Seleciona com Enter e fecha a lista
     el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -838,7 +872,6 @@ function limparSelecao(alvo) {
         }
     });
 
-    // Fecha ao sair do campo
     el.addEventListener('blur', () => {
         setTimeout(fecharTodasSugestoes, 150);
     });
@@ -1064,4 +1097,158 @@ function exportarRelatorioExcel() {
     const sufixoData = dia ? `${String(dia).padStart(2, '0')}-${mes}-${ano}` : `${mes}-${ano}`;
 
     XLSX.writeFile(workbook, `RELATORIO_EPIS_CAMEL_${sufixoData}.xlsx`);
+}
+
+// ============================================================================
+// 7. GERENCIAMENTO DE PERFIL DE ACESSO (EXCLUSIVO ADMIN)
+// ============================================================================
+function renderizarTabelaPerfilAcesso() {
+    const tbody = document.getElementById('tabela-perfil-acesso');
+    if (!tbody) return;
+
+    const termo = (document.getElementById('filtro-perfil-acesso')?.value || '').trim().toLowerCase();
+    const filtrados = listaFuncionariosCache.filter(f =>
+        !termo ||
+        String(f.nome || '').toLowerCase().includes(termo) ||
+        String(f.matricula || '').toLowerCase().includes(termo)
+    );
+
+    tbody.innerHTML = '';
+
+    filtrados.forEach(func => {
+        const isAdmin = func.matricula === '0' || String(func.matricula || '').toUpperCase() === 'ADMIN';
+        const temAcesso = isAdmin ? true : Boolean(func.acessoSistema || func.cargo === 'TECNICO');
+        const p = func.permissoes || {};
+
+        if (isAdmin) {
+            tbody.innerHTML += `
+                <tr class="table-primary bg-opacity-10">
+                    <td class="ps-3"><span class="badge bg-danger">ADMIN</span></td>
+                    <td><strong>${func.nome}</strong></td>
+                    <td><span class="badge bg-light text-dark border">${func.setor || '-'}</span></td>
+                    <td class="text-center"><span class="badge bg-success">SIM (TOTAL)</span></td>
+                    <td class="text-center"><span class="badge bg-success">SIM</span></td>
+                    <td class="text-center"><span class="badge bg-success">SIM</span></td>
+                    <td class="text-center"><span class="badge bg-success">SIM</span></td>
+                    <td class="text-center"><span class="badge bg-success">SIM</span></td>
+                    <td class="text-center pe-3"><span class="badge bg-dark"><i class="bi bi-shield-lock"></i> PROTEGIDO</span></td>
+                </tr>
+            `;
+            return;
+        }
+
+        const desab = temAcesso ? '' : 'disabled';
+
+        tbody.innerHTML += `
+            <tr id="linha-acesso-${func._id}">
+                <td class="ps-3"><span class="badge bg-dark">${func.matricula || 'S/N'}</span></td>
+                <td><strong>${func.nome}</strong></td>
+                <td><span class="badge bg-light text-dark border">${func.setor || '-'}</span></td>
+
+                <td class="text-center">
+                    <div class="form-check form-switch switch-acesso justify-content-center">
+                        <input class="form-check-input" type="checkbox" id="sw-sys-${func._id}" ${temAcesso ? 'checked' : ''}
+                               onchange="alternarSwitchAcessoSistema('${func._id}')">
+                        <span id="lbl-sys-${func._id}" class="label-status ${temAcesso ? 'text-success' : 'text-danger'}">${temAcesso ? 'SIM' : 'NÃO'}</span>
+                    </div>
+                </td>
+
+                <td class="text-center">
+                    <div class="form-check form-switch switch-acesso justify-content-center">
+                        <input class="form-check-input" type="checkbox" id="sw-mov-${func._id}" ${p.movimentacao ? 'checked' : ''} ${desab}
+                               onchange="atualizarLabelSwitch('lbl-mov-${func._id}', this.checked)">
+                        <span id="lbl-mov-${func._id}" class="label-status ${p.movimentacao ? 'text-success' : 'text-muted'}">${p.movimentacao ? 'SIM' : 'NÃO'}</span>
+                    </div>
+                </td>
+
+                <td class="text-center">
+                    <div class="form-check form-switch switch-acesso justify-content-center">
+                        <input class="form-check-input" type="checkbox" id="sw-est-${func._id}" ${p.estoque ? 'checked' : ''} ${desab}
+                               onchange="atualizarLabelSwitch('lbl-est-${func._id}', this.checked)">
+                        <span id="lbl-est-${func._id}" class="label-status ${p.estoque ? 'text-success' : 'text-muted'}">${p.estoque ? 'SIM' : 'NÃO'}</span>
+                    </div>
+                </td>
+
+                <td class="text-center">
+                    <div class="form-check form-switch switch-acesso justify-content-center">
+                        <input class="form-check-input" type="checkbox" id="sw-fun-${func._id}" ${p.funcionarios ? 'checked' : ''} ${desab}
+                               onchange="atualizarLabelSwitch('lbl-fun-${func._id}', this.checked)">
+                        <span id="lbl-fun-${func._id}" class="label-status ${p.funcionarios ? 'text-success' : 'text-muted'}">${p.funcionarios ? 'SIM' : 'NÃO'}</span>
+                    </div>
+                </td>
+
+                <td class="text-center">
+                    <div class="form-check form-switch switch-acesso justify-content-center">
+                        <input class="form-check-input" type="checkbox" id="sw-rel-${func._id}" ${p.relatorio ? 'checked' : ''} ${desab}
+                               onchange="atualizarLabelSwitch('lbl-rel-${func._id}', this.checked)">
+                        <span id="lbl-rel-${func._id}" class="label-status ${p.relatorio ? 'text-success' : 'text-muted'}">${p.relatorio ? 'SIM' : 'NÃO'}</span>
+                    </div>
+                </td>
+
+                <td class="text-center pe-3">
+                    <button class="btn btn-camel btn-sm fw-bold px-3" onclick="salvarPermissoesColaborador('${func._id}')">
+                        <i class="bi bi-save me-1"></i> SALVAR
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+}
+
+function atualizarLabelSwitch(idLabel, ativo) {
+    const lbl = document.getElementById(idLabel);
+    if (!lbl) return;
+    lbl.textContent = ativo ? 'SIM' : 'NÃO';
+    lbl.className = `label-status ${ativo ? 'text-success' : 'text-danger'}`;
+}
+
+function alternarSwitchAcessoSistema(funcId) {
+    const swSys = document.getElementById(`sw-sys-${funcId}`);
+    const ativo = swSys.checked;
+    atualizarLabelSwitch(`lbl-sys-${funcId}`, ativo);
+
+    ['mov', 'est', 'fun', 'rel'].forEach(prefixo => {
+        const sw = document.getElementById(`sw-${prefixo}-${funcId}`);
+        const lbl = document.getElementById(`lbl-${prefixo}-${funcId}`);
+        if (sw) {
+            sw.disabled = !ativo;
+            if (!ativo) {
+                sw.checked = false;
+                if (lbl) {
+                    lbl.textContent = 'NÃO';
+                    lbl.className = 'label-status text-muted';
+                }
+            }
+        }
+    });
+}
+
+async function salvarPermissoesColaborador(funcId) {
+    const payload = {
+        acessoSistema: document.getElementById(`sw-sys-${funcId}`).checked,
+        permissoes: {
+            movimentacao: document.getElementById(`sw-mov-${funcId}`).checked,
+            estoque: document.getElementById(`sw-est-${funcId}`).checked,
+            funcionarios: document.getElementById(`sw-fun-${funcId}`).checked,
+            relatorio: document.getElementById(`sw-rel-${funcId}`).checked
+        }
+    };
+
+    try {
+        const res = await fetch(`${API_URL}/funcionarios/${funcId}/permissoes`, {
+            method: 'PATCH',
+            headers: getHeaders(),
+            body: JSON.stringify(payload)
+        });
+
+        const dados = await res.json();
+        if (res.ok) {
+            alert(dados.mensagem || 'PERMISSÕES SALVAS!');
+            carregarFuncionarios();
+        } else {
+            alert(dados.erro || 'ERRO AO SALVAR PERMISSÕES.');
+        }
+    } catch (error) {
+        alert('ERRO DE CONEXÃO COM O SERVIDOR.');
+    }
 }

@@ -169,17 +169,21 @@
             </div>
 
             <nav class="navbar-menu">
-                <button class="tab-btn ativo" onclick="mudarAba('aba-movimentacao', this)">
+                <button class="tab-btn ativo" id="btn-nav-movimentacao" onclick="mudarAba('aba-movimentacao', this)">
                     <i class="bi bi-arrow-left-right me-1"></i> Entregas / Devoluções
                 </button>
-                <button class="tab-btn" onclick="mudarAba('aba-estoque', this)">
+                <button class="tab-btn" id="btn-nav-estoque" onclick="mudarAba('aba-estoque', this)">
                     <i class="bi bi-box-seam me-1"></i> Estoque de EPIs
                 </button>
-                <button class="tab-btn" onclick="mudarAba('aba-funcionarios', this)">
+                <button class="tab-btn" id="btn-nav-funcionarios" onclick="mudarAba('aba-funcionarios', this)">
                     <i class="bi bi-people me-1"></i> Funcionários
                 </button>
-                <button class="tab-btn" onclick="mudarAba('aba-relatorio', this)">
+                <button class="tab-btn" id="btn-nav-relatorio" onclick="mudarAba('aba-relatorio', this)">
                     <i class="bi bi-file-earmark-bar-graph me-1"></i> Relatório Mensal
+                </button>
+                <!-- SÓ APARECE PARA O ADMIN -->
+                <button class="tab-btn oculto" id="btn-nav-perfil-acesso" onclick="mudarAba('aba-perfil-acesso', this)">
+                    <i class="bi bi-shield-lock me-1"></i> Perfil de Acesso
                 </button>
             </nav>
 
@@ -262,7 +266,7 @@
                                                     <div class="input-group">
                                                         <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                                                         <input type="text" id="busca-mov-epi-dev" class="form-control" 
-                                                               placeholder="Ex: 00001 ou Luva..." autocomplete="off">
+                                                               placeholder="Ex: 1 ou Luva..." autocomplete="off">
                                                         <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi-dev')">
                                                             <i class="bi bi-x-lg"></i>
                                                         </button>
@@ -293,7 +297,7 @@
                                                     <div class="input-group">
                                                         <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
                                                         <input type="text" id="busca-mov-epi" class="form-control" 
-                                                               placeholder="Ex: 00002 ou Bota de PVC..." autocomplete="off" required>
+                                                               placeholder="Ex: 2 ou Bota de PVC..." autocomplete="off" required>
                                                         <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi')">
                                                             <i class="bi bi-x-lg"></i>
                                                         </button>
@@ -345,7 +349,7 @@
             <!-- ========================================================== -->
             <!-- ABA 2: CONTROLE DE ESTOQUE DE EPIs                         -->
             <!-- ========================================================== -->
-          <section id="aba-estoque" class="aba-conteudo oculto">
+            <section id="aba-estoque" class="aba-conteudo oculto">
                 
                 <!-- MINI PAINEL DE INDICADORES COMPACTO -->
                 <div class="row g-2 mb-2">
@@ -480,8 +484,9 @@
                     </div>
                 </div>
             </section>
+
             <!-- ========================================================== -->
-          <!-- ABA 3: CADASTRO DE FUNCIONÁRIOS E EQUIPE SESMT             -->
+            <!-- ABA 3: CADASTRO DE FUNCIONÁRIOS E EQUIPE SESMT             -->
             <!-- ========================================================== -->
             <section id="aba-funcionarios" class="aba-conteudo oculto">
                 
@@ -497,33 +502,26 @@
                     </div>
                     <div class="card-body p-4">
                         <form id="form-funcionario" class="row g-3">
-                            <div class="col-md-4">
+                            <div class="col-md-5">
                                 <label for="func-nome" class="form-label fw-semibold">Nome Completo</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-person"></i></span>
                                     <input type="text" id="func-nome" class="form-control" placeholder="Ex: Maria Souza" required>
                                 </div>
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-4">
                                 <label for="func-funcao" class="form-label fw-semibold">Função</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-briefcase"></i></span>
                                     <input type="text" id="func-funcao" class="form-control" placeholder="Ex: Pedreiro / Técnico" required>
                                 </div>
                             </div>
-                            <div class="col-md-2">
+                            <div class="col-md-3">
                                 <label for="func-setor" class="form-label fw-semibold">Setor</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light"><i class="bi bi-building"></i></span>
                                     <input type="text" id="func-setor" class="form-control" placeholder="Ex: Obra / SESMT" required>
                                 </div>
-                            </div>
-                            <div class="col-md-3">
-                                <label for="func-cargo" class="form-label fw-semibold">Perfil de Acesso</label>
-                                <select id="func-cargo" class="form-select border-primary fw-semibold" required>
-                                    <option value="FUNCIONARIO">Funcionário (Recebe EPI)</option>
-                                    <option value="TECNICO">Técnico (Acesso ao Sistema)</option>
-                                </select>
                             </div>
                             <div class="col-12 text-end pt-2">
                                 <button type="submit" class="btn btn-camel px-4 py-2 fw-semibold">
@@ -611,6 +609,7 @@
 
             </section>
             
+            <!-- ========================================================== -->
             <!-- ABA 4: RELATÓRIO DE MOVIMENTAÇÕES (DESIGN CORPORATIVO PRO) -->
             <!-- ========================================================== -->
             <section id="aba-relatorio" class="aba-conteudo oculto">
@@ -764,9 +763,52 @@
                     </div>
                 </div>
             </section>
+
+            <!-- ========================================================== -->
+            <!-- ABA 5: PERFIL DE ACESSO (CONTROLE EXCLUSIVO DO ADMIN)      -->
+            <!-- ========================================================== -->
+            <section id="aba-perfil-acesso" class="aba-conteudo oculto">
+                <div class="card shadow-sm border-0 mb-3">
+                    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="mb-0 fw-bold" style="color: var(--cor-primaria);">
+                                <i class="bi bi-shield-lock-fill text-danger me-2"></i>GERENCIAMENTO DE PERFIL DE ACESSO
+                            </h5>
+                            <small class="text-muted fw-semibold">
+                                Controle quem pode acessar o sistema, criar senha e quais abas ficam liberadas para cada colaborador.
+                            </small>
+                        </div>
+                        <div class="input-group input-group-sm" style="max-width: 300px;">
+                            <span class="input-group-text bg-white"><i class="bi bi-search text-primary"></i></span>
+                            <input type="text" id="filtro-perfil-acesso" class="form-control fw-bold" 
+                                   placeholder="BUSCAR MATRÍCULA OU NOME..." oninput="renderizarTabelaPerfilAcesso()">
+                        </div>
+                    </div>
+
+                    <div class="card-body p-0 table-responsive">
+                        <table class="table table-hover align-middle mb-0 tabela-compacta-caps">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3 py-2">MATRÍCULA</th>
+                                    <th class="py-2">COLABORADOR</th>
+                                    <th class="py-2">SETOR</th>
+                                    <th class="text-center py-2">ACESSO AO SISTEMA</th>
+                                    <th class="text-center py-2">ENTREGAS / DEV.</th>
+                                    <th class="text-center py-2">ESTOQUE EPIS</th>
+                                    <th class="text-center py-2">FUNCIONÁRIOS</th>
+                                    <th class="text-center py-2">RELATÓRIO</th>
+                                    <th class="text-center pe-3 py-2">AÇÃO</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabela-perfil-acesso"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
         </main>
     
-<!-- RODAPÉ INTERATIVO CAMEL (OCULTO NA IMPRESSÃO DE RELATÓRIOS)        -->
+        <!-- ================================================================== -->
+        <!-- RODAPÉ INTERATIVO CAMEL (OCULTO NA IMPRESSÃO DE RELATÓRIOS)        -->
         <!-- ================================================================== -->
         <footer class="footer-camel no-print">
             <div class="container-fluid" style="max-width: 1440px;">
