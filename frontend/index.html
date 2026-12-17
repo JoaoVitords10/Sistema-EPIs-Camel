@@ -230,20 +230,21 @@
                                 <!-- 2. FUNCIONÁRIO (BUSCA INTELIGENTE + ENTER SELECIONA) -->
                                 <div class="col-12">
                                     <label for="busca-mov-func" class="form-label fw-bold">
-                                        Funcionário <span class="text-muted fw-normal small">(Digite matrícula ou nome e aperte Enter)</span>
+                                        Funcionário <span class="text-muted fw-normal small">(Digite matrícula ou nome e selecione ou aperte Enter)</span>
                                     </label>
                                     <input type="hidden" id="mov-funcionario" required>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                                        <input type="text" id="busca-mov-func" class="form-control" 
-                                               list="datalist-funcionarios"
-                                               placeholder="Ex: 1 ou Carlos Silva..." 
-                                               autocomplete="off" required>
-                                        <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('func')" title="Limpar">
-                                            <i class="bi bi-x-lg"></i>
-                                        </button>
+                                    <div class="autocomplete-wrapper">
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                            <input type="text" id="busca-mov-func" class="form-control" 
+                                                   placeholder="Ex: 1 ou Carlos Silva..." 
+                                                   autocomplete="off" required>
+                                            <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('func')" title="Limpar">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        </div>
+                                        <ul id="lista-sugestoes-func" class="autocomplete-list oculto"></ul>
                                     </div>
-                                    <datalist id="datalist-funcionarios"></datalist>
                                     <div id="badge-func-selecionado" class="mt-1 small fw-bold text-success oculto"></div>
                                 </div>
 
@@ -255,16 +256,18 @@
                                         </h6>
                                         <div class="row g-2">
                                             <div class="col-md-9">
-                                                <label class="form-label small fw-semibold">Código ou Nome do EPI Devolvido (Aperte Enter)</label>
+                                                <label class="form-label small fw-semibold">Código ou Nome do EPI Devolvido (Selecione ou aperte Enter)</label>
                                                 <input type="hidden" id="mov-epi-devolucao">
-                                                <div class="input-group">
-                                                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                                                    <input type="text" id="busca-mov-epi-dev" class="form-control" 
-                                                           list="datalist-epis"
-                                                           placeholder="Ex: 00001 ou Luva..." autocomplete="off">
-                                                    <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi-dev')">
-                                                        <i class="bi bi-x-lg"></i>
-                                                    </button>
+                                                <div class="autocomplete-wrapper">
+                                                    <div class="input-group">
+                                                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                                        <input type="text" id="busca-mov-epi-dev" class="form-control" 
+                                                               placeholder="Ex: 00001 ou Luva..." autocomplete="off">
+                                                        <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi-dev')">
+                                                            <i class="bi bi-x-lg"></i>
+                                                        </button>
+                                                    </div>
+                                                    <ul id="lista-sugestoes-epi-dev" class="autocomplete-list oculto"></ul>
                                                 </div>
                                                 <div id="badge-epi-dev-selecionado" class="mt-1 small fw-bold text-success oculto"></div>
                                             </div>
@@ -284,18 +287,19 @@
                                         </h6>
                                         <div class="row g-2">
                                             <div class="col-md-9">
-                                                <label class="form-label small fw-semibold">Código ou Nome do EPI (Aperte Enter para selecionar)</label>
+                                                <label class="form-label small fw-semibold">Código ou Nome do EPI (Selecione ou aperte Enter)</label>
                                                 <input type="hidden" id="mov-epi" required>
-                                                <div class="input-group">
-                                                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                                                    <input type="text" id="busca-mov-epi" class="form-control" 
-                                                           list="datalist-epis"
-                                                           placeholder="Ex: 00002 ou Bota de PVC..." autocomplete="off" required>
-                                                    <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi')">
-                                                        <i class="bi bi-x-lg"></i>
-                                                    </button>
+                                                <div class="autocomplete-wrapper">
+                                                    <div class="input-group">
+                                                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                                                        <input type="text" id="busca-mov-epi" class="form-control" 
+                                                               placeholder="Ex: 00002 ou Bota de PVC..." autocomplete="off" required>
+                                                        <button class="btn btn-outline-secondary" type="button" onclick="limparSelecao('epi')">
+                                                            <i class="bi bi-x-lg"></i>
+                                                        </button>
+                                                    </div>
+                                                    <ul id="lista-sugestoes-epi" class="autocomplete-list oculto"></ul>
                                                 </div>
-                                                <datalist id="datalist-epis"></datalist>
                                                 <div id="badge-epi-selecionado" class="mt-1 small fw-bold text-primary oculto"></div>
                                             </div>
                                             <div class="col-md-3">

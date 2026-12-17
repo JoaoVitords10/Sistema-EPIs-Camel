@@ -60,7 +60,6 @@ function alternarTelaAcesso(tela) {
     }
 }
 
-// Envio do formulário de Primeiro Acesso do Técnico
 document.getElementById('form-primeiro-acesso').addEventListener('submit', async (e) => {
     e.preventDefault();
     const matricula = document.getElementById('pa-matricula').value;
@@ -99,7 +98,6 @@ document.getElementById('form-primeiro-acesso').addEventListener('submit', async
         feedbackEl.classList.add('alert-success');
         feedbackEl.classList.remove('oculto');
 
-        // Salva o token e já entra direto no painel após 1,5 segundo
         localStorage.setItem('token_camel', dados.token);
         localStorage.setItem('tecnico_nome', dados.tecnico.nome);
 
@@ -218,7 +216,6 @@ function mostrarPainel(nomeTecnico) {
 
     carregarFuncionarios();
     carregarEpis();
-    // Relatório permanece oculto/arquivado até ser solicitado na aba Relatório Mensal
 }
 
 function fazerLogout() {
@@ -234,7 +231,6 @@ function mudarAba(idAba, botaoClicado) {
     document.getElementById(idAba).classList.remove('oculto');
     botaoClicado.classList.add('ativo');
 
-    // Ao entrar na aba de relatórios, garante que ela comece limpa/arquivada até clicar em Gerar
     if (idAba === 'aba-relatorio') {
         fecharRelatorio();
     }
@@ -273,7 +269,6 @@ async function carregarFuncionarios() {
 
         listaFuncionariosCache = await res.json();
         renderizarTabelaFuncionarios(listaFuncionariosCache);
-        atualizarDatalistFuncionarios(listaFuncionariosCache);
     } catch (error) {
         console.error('Erro ao carregar funcionários:', error);
     }
@@ -290,9 +285,10 @@ function criarLinhaColaborador(func) {
             ? `<span class="badge bg-primary">TÉCNICO</span>`
             : `<span class="badge bg-secondary">FUNCIONÁRIO</span>`;
 
+    const nomeSeguro = String(func.nome || '').replace(/'/g, "\\'");
     const botaoAcao = isAdmin
         ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
-        : `<button class="btn btn-outline-danger btn-sm fw-semibold" onclick="removerFuncionario('${func._id}', '${func.nome}', '${func.matricula}')">
+        : `<button class="btn btn-outline-danger btn-sm fw-semibold" onclick="removerFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}')">
                <i class="bi bi-person-x me-1"></i> Remover
            </button>`;
 
@@ -366,15 +362,6 @@ async function removerFuncionario(id, nome, matricula) {
     }
 }
 
-function atualizarDatalistFuncionarios(lista) {
-    const datalist = document.getElementById('datalist-funcionarios');
-    datalist.innerHTML = '';
-    lista.forEach(func => {
-        const mat = func.matricula || 'S/N';
-        datalist.innerHTML += `<option value="${mat} - ${func.nome} (${func.setor})"></option>`;
-    });
-}
-
 function filtrarTabelaFuncionarios() {
     const termo = document.getElementById('filtro-tabela-func').value.trim().toLowerCase();
     const filtrados = listaFuncionariosCache.filter(f =>
@@ -384,7 +371,6 @@ function filtrarTabelaFuncionarios() {
 
     renderizarTabelaFuncionarios(filtrados);
 
-    // Se o usuário pesquisou algo e há resultados na lista de funcionários, expande automaticamente
     if (termo.length > 0) {
         const temFuncionarioComum = filtrados.some(f =>
             f.cargo !== 'TECNICO' && f.matricula !== '0' && (!f.matricula || f.matricula.toUpperCase() !== 'ADMIN')
@@ -398,9 +384,9 @@ function filtrarTabelaFuncionarios() {
 document.getElementById('form-funcionario').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
-        nome: document.getElementById('func-nome').value,
-        funcao: document.getElementById('func-funcao').value,
-        setor: document.getElementById('func-setor').value,
+        nome: document.getElementById('func-nome').value.trim().toUpperCase(),
+        funcao: document.getElementById('func-funcao').value.trim().toUpperCase(),
+        setor: document.getElementById('func-setor').value.trim().toUpperCase(),
         cargo: document.getElementById('func-cargo').value
     };
 
@@ -414,7 +400,6 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
     if (res.ok) {
         alert(dados.mensagem || 'Cadastro realizado com sucesso!');
         e.target.reset();
-        // Mantém a lista de funcionários operacionais oculta após novo cadastro
         alternarVisibilidadeFuncionarios(false);
         carregarFuncionarios();
     } else {
@@ -423,7 +408,7 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
 });
 
 // ============================================================================
-// 4. GESTÃO DE ESTOQUE DE EPIs (CÓDIGO SEQUENCIAL E PESQUISA)
+// 4. GESTÃO DE ESTOQUE DE EPIs (ALERTA INTERATIVO, C.A. ÚNICO E CAIXA ALTA)
 // ============================================================================
 let filtroStatusEpiAtual = 'TODOS';
 let detalhesEstoqueBaixoAberto = false;
@@ -465,7 +450,6 @@ async function carregarEpis() {
 
         atualizarIndicadoresEstoque(listaEpisCache);
         filtrarTabelaEpis();
-        atualizarDatalistEpis(listaEpisCache);
     } catch (error) {
         console.error('Erro ao carregar EPIs:', error);
     }
@@ -562,17 +546,6 @@ function renderizarTabelaEpis(lista) {
     });
 }
 
-function atualizarDatalistEpis(lista) {
-    const datalist = document.getElementById('datalist-epis');
-    datalist.innerHTML = '';
-    lista.forEach(epi => {
-        const cod = String(epi.codigo || '00000').toUpperCase();
-        const nome = String(epi.nome || '').toUpperCase();
-        const ca = String(epi.ca || '00000').toUpperCase();
-        datalist.innerHTML += `<option value="${cod} - ${nome} (CA: ${ca}) - DISP: ${epi.quantidadeEstoque}"></option>`;
-    });
-}
-
 function filtrarTabelaEpis() {
     const termo = document.getElementById('filtro-tabela-epi').value.toLowerCase();
     const filtrados = listaEpisCache.filter(e => {
@@ -655,8 +628,77 @@ async function removerEpi(epiId, nomeEpi, codigo) {
 }
 
 // ============================================================================
-// 5. SELEÇÃO POR ENTER E MOVIMENTAÇÃO (ENTREGA / DEVOLUÇÃO / TROCA)
+// 5. AUTOCOMPLETE COM BARRA DE ROLAGEM E MOVIMENTAÇÃO (ENTREGA / DEVOLUÇÃO)
 // ============================================================================
+function fecharTodasSugestoes() {
+    document.querySelectorAll('.autocomplete-list').forEach(ul => ul.classList.add('oculto'));
+}
+
+function renderizarSugestoesFunc(termo = '') {
+    const ul = document.getElementById('lista-sugestoes-func');
+    if (!ul) return;
+
+    const busca = termo.trim().toLowerCase();
+    const filtrados = listaFuncionariosCache.filter(f =>
+        (f.matricula && f.matricula.toLowerCase().includes(busca)) ||
+        f.nome.toLowerCase().includes(busca) ||
+        (f.setor && f.setor.toLowerCase().includes(busca))
+    );
+
+    ul.innerHTML = '';
+    if (filtrados.length === 0) {
+        ul.innerHTML = '<li class="sem-resultado">NENHUM FUNCIONÁRIO ENCONTRADO</li>';
+    } else {
+        filtrados.forEach(func => {
+            const mat = String(func.matricula || 'S/N').toUpperCase();
+            const nome = String(func.nome || '').toUpperCase();
+            const setor = String(func.setor || '').toUpperCase();
+            const li = document.createElement('li');
+            li.textContent = `${mat} - ${nome} (${setor})`;
+            li.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                resolverSelecaoFuncionario(mat);
+                ul.classList.add('oculto');
+            });
+            ul.appendChild(li);
+        });
+    }
+    ul.classList.remove('oculto');
+}
+
+function renderizarSugestoesEpi(termo = '', tipoCampo = 'principal') {
+    const idUl = tipoCampo === 'dev' ? 'lista-sugestoes-epi-dev' : 'lista-sugestoes-epi';
+    const ul = document.getElementById(idUl);
+    if (!ul) return;
+
+    const busca = termo.trim().toLowerCase();
+    const filtrados = listaEpisCache.filter(e =>
+        (e.codigo && e.codigo.toLowerCase().includes(busca)) ||
+        e.nome.toLowerCase().includes(busca) ||
+        String(e.ca || '').toLowerCase().includes(busca)
+    );
+
+    ul.innerHTML = '';
+    if (filtrados.length === 0) {
+        ul.innerHTML = '<li class="sem-resultado">NENHUM EPI ENCONTRADO</li>';
+    } else {
+        filtrados.forEach(epi => {
+            const cod = String(epi.codigo || '00000').toUpperCase();
+            const nome = String(epi.nome || '').toUpperCase();
+            const ca = String(epi.ca || '00000').toUpperCase();
+            const li = document.createElement('li');
+            li.textContent = `${cod} - ${nome} (CA: ${ca}) - DISP: ${epi.quantidadeEstoque}`;
+            li.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                resolverSelecaoEpi(cod, tipoCampo);
+                ul.classList.add('oculto');
+            });
+            ul.appendChild(li);
+        });
+    }
+    ul.classList.remove('oculto');
+}
+
 function selecionarTipoOperacao(tipo, botaoClicado) {
     document.getElementById('mov-tipo').value = tipo;
 
@@ -711,7 +753,7 @@ function resolverSelecaoEpi(textoDigitado, tipoCampo) {
         e.codigo && (e.codigo.toLowerCase() === termo || termo.startsWith(e.codigo.toLowerCase() + ' -'))
     );
     if (!encontrado) {
-        encontrado = listaEpisCache.find(e => e.nome.toLowerCase().includes(termo) || e.ca.toLowerCase() === termo);
+        encontrado = listaEpisCache.find(e => e.nome.toLowerCase().includes(termo) || String(e.ca || '').toLowerCase() === termo);
     }
 
     if (encontrado) {
@@ -757,19 +799,35 @@ function limparSelecao(alvo) {
     const el = document.getElementById(idInput);
     if (!el) return;
 
+    // Abre o dropdown com barra de rolagem ao clicar/focar
+    el.addEventListener('focus', () => {
+        fecharTodasSugestoes();
+        if (idInput === 'busca-mov-func') renderizarSugestoesFunc(el.value);
+        if (idInput === 'busca-mov-epi-dev') renderizarSugestoesEpi(el.value, 'dev');
+        if (idInput === 'busca-mov-epi') renderizarSugestoesEpi(el.value, 'principal');
+    });
+
+    // Filtra em tempo real conforme digita
+    el.addEventListener('input', () => {
+        if (idInput === 'busca-mov-func') renderizarSugestoesFunc(el.value);
+        if (idInput === 'busca-mov-epi-dev') renderizarSugestoesEpi(el.value, 'dev');
+        if (idInput === 'busca-mov-epi') renderizarSugestoesEpi(el.value, 'principal');
+    });
+
+    // Seleciona com Enter e fecha a lista
     el.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
             if (idInput === 'busca-mov-func') resolverSelecaoFuncionario(el.value);
             if (idInput === 'busca-mov-epi-dev') resolverSelecaoEpi(el.value, 'dev');
             if (idInput === 'busca-mov-epi') resolverSelecaoEpi(el.value, 'principal');
+            fecharTodasSugestoes();
         }
     });
 
-    el.addEventListener('change', () => {
-        if (idInput === 'busca-mov-func') resolverSelecaoFuncionario(el.value);
-        if (idInput === 'busca-mov-epi-dev') resolverSelecaoEpi(el.value, 'dev');
-        if (idInput === 'busca-mov-epi') resolverSelecaoEpi(el.value, 'principal');
+    // Fecha ao sair do campo
+    el.addEventListener('blur', () => {
+        setTimeout(fecharTodasSugestoes, 150);
     });
 });
 
@@ -887,11 +945,9 @@ async function carregarRelatorio() {
 
         tbody.innerHTML = '';
 
-        // Revela o cartão do relatório apenas agora que foi solicitado
         cardResultado.classList.remove('oculto');
         btnPdf.classList.remove('oculto');
 
-        // Calcula os totais para os cards de KPI
         let totalEntregas = 0;
         let totalDevolucoes = 0;
 
@@ -956,7 +1012,6 @@ async function carregarRelatorio() {
     }
 }
 
-// Exporta os registros filtrados para Excel (.xlsx) também 100% em CAIXA ALTA
 function exportarRelatorioExcel() {
     if (!dadosRelatorioAtual || dadosRelatorioAtual.length === 0) {
         return alert('GERE UM RELATÓRIO COM DADOS ANTES DE EXPORTAR.');

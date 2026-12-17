@@ -645,3 +645,78 @@ tr:hover {
     background-color: #fff5f5 !important;
     box-shadow: 0 4px 12px rgba(220, 53, 69, 0.22) !important;
 }
+
+/* ============================================================================
+   DROPDOWN PERSONALIZADO COM FUNDO PRETO E BARRA DE ROLAGEM (FUNC E EPI)
+   ============================================================================ */
+.autocomplete-wrapper {
+    position: relative;
+}
+
+.autocomplete-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background-color: #181a1f; /* Mesmo fundo escuro */
+    color: #ffffff;
+    border: 1px solid #32363f;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    max-height: 210px; /* Altura fixa: exibe ~5 itens e ativa rolagem */
+    overflow-y: auto;  /* Barra de rolagem vertical */
+    z-index: 1050;
+    padding: 4px 0;
+    margin: 0;
+    list-style: none;
+}
+
+.autocomplete-list li {
+    padding: 9px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    text-transform: uppercase;
+    transition: background-color 0.15s ease;
+}
+
+.autocomplete-list li:last-child {
+    border-bottom: none;
+}
+
+.autocomplete-list li:hover,
+.autocomplete-list li.ativo {
+    background-color: #2c313c;
+    color: #60a5fa;
+}
+
+.autocomplete-list li.sem-resultado {
+    color: #9ca3af;
+    cursor: default;
+    text-align: center;
+}
+
+.autocomplete-list li.sem-resultado:hover {
+    background-color: transparent;
+    color: #9ca3af;
+}
+
+/* Barra de rolagem personalizada (estilo moderno) */
+.autocomplete-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.autocomplete-list::-webkit-scrollbar-track {
+    background: #111317;
+    border-radius: 0 8px 8px 0;
+}
+
+.autocomplete-list::-webkit-scrollbar-thumb {
+    background: #555c6b;
+    border-radius: 4px;
+}
+
+.autocomplete-list::-webkit-scrollbar-thumb:hover {
+    background: #7b8498;
+}
