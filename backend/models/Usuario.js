@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 
 const usuarioSchema = new mongoose.Schema({
     nome: { type: String, required: true },
-    matricula: { type: String, required: true, unique: true }, // Ex: "0" (Admin) ou "1", "2"...
+    matricula: { type: String, required: true, unique: true }, // Ex: "0" (Admin) ou "1", "2"... até "10000"
     funcao: { type: String, default: 'OPERACIONAL' },
     setor: { type: String, required: true },
     cargo: {
@@ -14,6 +14,10 @@ const usuarioSchema = new mongoose.Schema({
     acessoSistema: {
         type: Boolean,
         default: false
+    },
+    ativo: {
+        type: Boolean,
+        default: true // true = ativo | false = inativo (matrícula fica reservada)
     },
     permissoes: {
         movimentacao: { type: Boolean, default: false },

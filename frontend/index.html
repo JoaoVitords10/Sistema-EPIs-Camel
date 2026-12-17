@@ -497,7 +497,7 @@
                             <i class="bi bi-person-plus-fill me-2"></i>Cadastrar Novo Colaborador
                         </h5>
                         <span class="badge bg-dark px-3 py-2">
-                            <i class="bi bi-hash me-1"></i> Matrícula automática de 1 a 100 (0 = ADMIN)
+                            <i class="bi bi-hash me-1"></i> Matrícula automática de 1 a 10.000 (0 = ADMIN)
                         </span>
                     </div>
                     <div class="card-body p-4">
@@ -812,56 +812,57 @@
                 </div>
             </section>
 
+            <!-- ================================================================== -->
             <!-- MODAL: LIMPAR HISTÓRICO DE MOVIMENTAÇÕES (EXCLUSIVO ADMIN)         -->
-        <!-- ================================================================== -->
-        <div class="modal fade" id="modalLimparHistorico" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow">
-                    <div class="modal-header bg-danger text-white py-3">
-                        <h5 class="modal-title fw-bold">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i>Limpar Histórico de Movimentações
-                        </h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body p-4">
-                        <div class="alert alert-warning small fw-semibold mb-3">
-                            <i class="bi bi-shield-lock-fill me-1"></i>
-                            Atenção: ação exclusiva do <strong>ADMIN</strong> e irreversível. Os registros excluídos não poderão ser recuperados.
+            <!-- ================================================================== -->
+            <div class="modal fade" id="modalLimparHistorico" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow">
+                        <div class="modal-header bg-danger text-white py-3">
+                            <h5 class="modal-title fw-bold">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>Limpar Histórico de Movimentações
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                         </div>
-
-                        <div class="d-grid gap-3">
-                            <!-- Opção 1: Excluir apenas a data selecionada nos filtros -->
-                            <div class="p-3 border rounded bg-light">
-                                <h6 class="fw-bold text-dark mb-1">
-                                    1. Excluir somente a data selecionada nos filtros
-                                </h6>
-                                <p id="texto-periodo-exclusao" class="small text-muted mb-2">
-                                    Período atual: --/----
-                                </p>
-                                <button type="button" class="btn btn-danger btn-sm fw-bold w-100" 
-                                        onclick="executarLimpezaHistorico('PERIODO')">
-                                    <i class="bi bi-calendar-x me-1"></i> Excluir Movimentações desta Data
-                                </button>
+                        <div class="modal-body p-4">
+                            <div class="alert alert-warning small fw-semibold mb-3">
+                                <i class="bi bi-shield-lock-fill me-1"></i>
+                                Atenção: ação exclusiva do <strong>ADMIN</strong> e irreversível. Os registros excluídos não poderão ser recuperados.
                             </div>
 
-                            <!-- Opção 2: Excluir todo o histórico -->
-                            <div class="p-3 border border-danger rounded bg-danger bg-opacity-10">
-                                <h6 class="fw-bold text-danger mb-1">
-                                    2. Excluir TODO o histórico (todas as datas)
-                                </h6>
-                                <p class="small text-dark mb-2">
-                                    Apaga todas as entregas e devoluções já registradas no sistema desde o início.
-                                </p>
-                                <button type="button" class="btn btn-dark btn-sm fw-bold w-100" 
-                                        onclick="executarLimpezaHistorico('TUDO')">
-                                    <i class="bi bi-trash3-fill me-1"></i> Zerar Todo o Histórico
-                                </button>
+                            <div class="d-grid gap-3">
+                                <!-- Opção 1: Excluir apenas a data selecionada nos filtros -->
+                                <div class="p-3 border rounded bg-light">
+                                    <h6 class="fw-bold text-dark mb-1">
+                                        1. Excluir somente a data selecionada nos filtros
+                                    </h6>
+                                    <p id="texto-periodo-exclusao" class="small text-muted mb-2">
+                                        Período atual: --/----
+                                    </p>
+                                    <button type="button" class="btn btn-danger btn-sm fw-bold w-100" 
+                                            onclick="executarLimpezaHistorico('PERIODO')">
+                                        <i class="bi bi-calendar-x me-1"></i> Excluir Movimentações desta Data
+                                    </button>
+                                </div>
+
+                                <!-- Opção 2: Excluir todo o histórico -->
+                                <div class="p-3 border border-danger rounded bg-danger bg-opacity-10">
+                                    <h6 class="fw-bold text-danger mb-1">
+                                        2. Excluir TODO o histórico (todas as datas)
+                                    </h6>
+                                    <p class="small text-dark mb-2">
+                                        Apaga todas as entregas e devoluções já registradas no sistema desde o início.
+                                    </p>
+                                    <button type="button" class="btn btn-dark btn-sm fw-bold w-100" 
+                                            onclick="executarLimpezaHistorico('TUDO')">
+                                        <i class="bi bi-trash3-fill me-1"></i> Zerar Todo o Histórico
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
         </main>
     
         <!-- ================================================================== -->

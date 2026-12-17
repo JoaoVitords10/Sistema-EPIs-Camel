@@ -7,6 +7,7 @@ const EPI = require('../models/EPI');
 const Usuario = require('../models/Usuario');
 const Movimentacao = require('../models/Movimentacao');
 
+// ============================================================================
 // 1. MIDDLEWARES DE SEGURANÇA (AUTENTICAÇÃO E PERMISSÃO DE ADMIN)
 // ============================================================================
 function verificarToken(req, res, next) {
@@ -64,7 +65,7 @@ function montarPermissoesRetorno(usuario) {
 }
 
 // ============================================================================
-// FUNÇÕES AUXILIARES: SEQUENCIAL DE EPI (1..1000) E MATRÍCULA FUNC. (1..100)
+// FUNÇÕES AUXILIARES: SEQUENCIAL DE EPI (1..1000) E MATRÍCULA FUNC. (1..10000)
 // ============================================================================
 async function gerarProximoSequencialEpi() {
     const epis = await EPI.find({}, { codigo: 1 });
@@ -85,24 +86,24 @@ async function gerarProximoSequencialEpi() {
     return String(proximo); // Retorna "1", "2", "3" ... "1000"
 }
 
-// Gera matrícula numérica simples de 1 a 100 (Matrícula 0 é exclusiva do ADMIN)
+// Gera matrícula numérica única de 1 a 10.000 (NUNCA reutiliza matrícula de inativo)
 async function gerarMatriculaFuncionario() {
     const usuarios = await Usuario.find({}, { matricula: 1 });
-    const usadas = new Set();
+    let maiorNumero = 0;
 
     usuarios.forEach(u => {
-        if (u.matricula && /^\d+$/.test(u.matricula.trim())) {
-            usadas.add(parseInt(u.matricula.trim(), 10));
+        if (u.matricula && /^\d+$/.test(String(u.matricula).trim())) {
+            const num = parseInt(String(u.matricula).trim(), 10);
+            if (num > maiorNumero) maiorNumero = num;
         }
     });
 
-    for (let i = 1; i <= 100; i++) {
-        if (!usadas.has(i)) {
-            return String(i);
-        }
+    const proximo = maiorNumero + 1;
+    if (proximo > 10000) {
+        throw new Error('LIMITE MÁXIMO DE 10.000 MATRÍCULAS ATINGIDO.');
     }
 
-    throw new Error('Limite máximo de 100 matrículas atingido! Remova funcionários inativos para liberar vagas.');
+    return String(proximo);
 }
 
 // ============================================================================
@@ -122,6 +123,7 @@ router.post('/auth/registrar-tecnico', async (req, res) => {
             setor,
             cargo: 'TECNICO',
             acessoSistema: true,
+            ativo: true,
             senha: SenhaHash,
             permissoes: {
                 movimentacao: true,
@@ -147,6 +149,13 @@ router.post('/auth/login', async (req, res) => {
         }
 
         const isAdmin = checarSeAdmin(user);
+
+        // Bloqueia login se o cadastro estiver INATIVO
+        if (!isAdmin && user.ativo === false) {
+            return res.status(403).json({
+                erro: 'SEU CADASTRO ESTÁ INATIVO. PROCURE O ADMINISTRADOR.'
+            });
+        }
 
         // Bloqueia acesso se o ADMIN não liberou "Acesso ao Sistema = SIM"
         if (!isAdmin && !user.acessoSistema) {
@@ -192,7 +201,7 @@ router.post('/auth/login', async (req, res) => {
     }
 });
 
-// PRIMEIRO ACESSO DO TÉCNICO (Valida se o ADMIN liberou acesso antes de criar senha)
+// PRIMEIRO ACESSO DO TÉCNICO (Valida se está ativo e se o ADMIN liberou acesso)
 router.post('/auth/primeiro-acesso', async (req, res) => {
     try {
         const { matricula, setor, novaSenha } = req.body;
@@ -213,6 +222,12 @@ router.post('/auth/primeiro-acesso', async (req, res) => {
         }
 
         const isAdmin = checarSeAdmin(user);
+
+        if (!isAdmin && user.ativo === false) {
+            return res.status(403).json({
+                erro: 'SEU CADASTRO ESTÁ INATIVO. PROCURE O ADMINISTRADOR.'
+            });
+        }
 
         // Trava de segurança: nega criação de senha se acessoSistema for false
         if (!isAdmin && !user.acessoSistema) {
@@ -278,6 +293,13 @@ router.post('/auth/redefinir-senha', async (req, res) => {
         }
 
         const isAdmin = checarSeAdmin(user);
+
+        if (!isAdmin && user.ativo === false) {
+            return res.status(403).json({
+                erro: 'SEU CADASTRO ESTÁ INATIVO. PROCURE O ADMINISTRADOR.'
+            });
+        }
+
         if (!isAdmin && !user.acessoSistema) {
             return res.status(403).json({
                 erro: 'ACESSO NEGADO. SOLICITE AO ADMINISTRADOR A LIBERAÇÃO DO SEU ACESSO.'
@@ -295,7 +317,7 @@ router.post('/auth/redefinir-senha', async (req, res) => {
 });
 
 // ============================================================================
-// 3. GESTÃO DE FUNCIONÁRIOS E PERFIL DE ACESSO (EXCLUSIVO ADMIN)
+// 3. GESTÃO DE FUNCIONÁRIOS E PERFIL DE ACESSO
 // ============================================================================
 router.post('/funcionarios', verificarToken, async (req, res) => {
     try {
@@ -306,7 +328,7 @@ router.post('/funcionarios', verificarToken, async (req, res) => {
 
         const novaMatricula = await gerarMatriculaFuncionario();
 
-        // Todo colaborador nasce como FUNCIONARIO sem acesso ao sistema até o ADMIN liberar na aba Perfil de Acesso
+        // Todo colaborador nasce como FUNCIONARIO ativo, sem acesso ao sistema até o ADMIN liberar na aba Perfil de Acesso
         const funcionario = await Usuario.create({
             nome: nome.trim().toUpperCase(),
             matricula: novaMatricula,
@@ -314,6 +336,7 @@ router.post('/funcionarios', verificarToken, async (req, res) => {
             setor: setor.trim().toUpperCase(),
             cargo: 'FUNCIONARIO',
             acessoSistema: false,
+            ativo: true,
             permissoes: {
                 movimentacao: false,
                 estoque: false,
@@ -334,10 +357,10 @@ router.post('/funcionarios', verificarToken, async (req, res) => {
 router.get('/funcionarios', verificarToken, async (req, res) => {
     try {
         const lista = await Usuario.find().select('-senha');
-        // Ordena numericamente (0 primeiro, depois 1, 2, 3... 10, 11...)
+        // Ordena numericamente (0 primeiro, depois 1, 2, 3... até 10000)
         lista.sort((a, b) => {
-            const numA = a.matricula && /^\d+$/.test(a.matricula.trim()) ? parseInt(a.matricula.trim(), 10) : 9999;
-            const numB = b.matricula && /^\d+$/.test(b.matricula.trim()) ? parseInt(b.matricula.trim(), 10) : 9999;
+            const numA = a.matricula && /^\d+$/.test(a.matricula.trim()) ? parseInt(a.matricula.trim(), 10) : 99999;
+            const numB = b.matricula && /^\d+$/.test(b.matricula.trim()) ? parseInt(b.matricula.trim(), 10) : 99999;
             return numA - numB;
         });
         res.json(lista);
@@ -391,6 +414,37 @@ router.patch('/funcionarios/:id/permissoes', verificarToken, verificarAdmin, asy
     }
 });
 
+// INATIVAR / REATIVAR FUNCIONÁRIO (PRESERVA MATRÍCULA E HISTÓRICO)
+router.patch('/funcionarios/:id/status', verificarToken, async (req, res) => {
+    try {
+        const usuario = await Usuario.findById(req.params.id);
+        if (!usuario) {
+            return res.status(404).json({ erro: 'FUNCIONÁRIO NÃO ENCONTRADO.' });
+        }
+
+        if (checarSeAdmin(usuario)) {
+            return res.status(403).json({ erro: 'O USUÁRIO ADMIN NÃO PODE SER INATIVADO.' });
+        }
+
+        const novoStatus = usuario.ativo === false ? true : false;
+        usuario.ativo = novoStatus;
+
+        // Se inativar, bloqueia temporariamente o login no sistema também
+        if (!novoStatus) {
+            usuario.acessoSistema = false;
+        }
+
+        await usuario.save();
+
+        res.json({
+            mensagem: `COLABORADOR "${usuario.nome}" (MATRÍCULA ${usuario.matricula}) ${novoStatus ? 'REATIVADO' : 'INATIVADO'} COM SUCESSO!`,
+            funcionario: usuario
+        });
+    } catch (error) {
+        res.status(500).json({ erro: 'ERRO AO ALTERAR STATUS DO FUNCIONÁRIO: ' + error.message });
+    }
+});
+
 // Rota para remover funcionário ou revogar acesso (com proteção para matrícula 0 / ADMIN)
 router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
     try {
@@ -434,7 +488,7 @@ async function gerarProximoCaUnico() {
 }
 
 // ============================================================================
-// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial 1..1000 + Exclusão)
+// 4. GESTÃO DE ESTOQUE DE EPIs (Código Sequencial 1..1000 + Inativar/Reativar)
 // ============================================================================
 router.post('/epis', verificarToken, async (req, res) => {
     try {
@@ -453,7 +507,8 @@ router.post('/epis', verificarToken, async (req, res) => {
             nome: nome.trim().toUpperCase(),
             ca: novoCa,
             quantidadeEstoque: Number(quantidadeEstoque || 0),
-            validade: validade || null
+            validade: validade || null,
+            ativo: true
         });
 
         res.status(201).json({
@@ -491,6 +546,27 @@ router.patch('/epis/:id/repor', verificarToken, async (req, res) => {
         res.json(epi);
     } catch (error) {
         res.status(400).json({ erro: 'ERRO AO ATUALIZAR ESTOQUE.' });
+    }
+});
+
+// INATIVAR / REATIVAR EPI (PRESERVA CÓDIGO SEQUENCIAL E HISTÓRICO)
+router.patch('/epis/:id/status', verificarToken, async (req, res) => {
+    try {
+        const epi = await EPI.findById(req.params.id);
+        if (!epi) {
+            return res.status(404).json({ erro: 'EPI NÃO ENCONTRADO NO ESTOQUE.' });
+        }
+
+        const novoStatus = epi.ativo === false ? true : false;
+        epi.ativo = novoStatus;
+        await epi.save();
+
+        res.json({
+            mensagem: `EPI "${epi.nome}" (CÓD: ${epi.codigo}) ${novoStatus ? 'REATIVADO' : 'INATIVADO'} COM SUCESSO!`,
+            epi
+        });
+    } catch (error) {
+        res.status(500).json({ erro: 'ERRO AO ALTERAR STATUS DO EPI: ' + error.message });
     }
 });
 

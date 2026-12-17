@@ -237,8 +237,9 @@ function aplicarPermissoesNaInterface() {
         } else {
             btnEl.classList.add('oculto');
         }
+    });
 
-        const btnLimparHist = document.getElementById('btn-limpar-historico');
+    const btnLimparHist = document.getElementById('btn-limpar-historico');
     if (btnLimparHist) {
         if (isAdmin) {
             btnLimparHist.classList.remove('oculto');
@@ -246,7 +247,6 @@ function aplicarPermissoesNaInterface() {
             btnLimparHist.classList.add('oculto');
         }
     }
-    });
 
     if (primeiraAbaLiberada) {
         mudarAba(primeiraAbaLiberada.aba, document.getElementById(primeiraAbaLiberada.btn));
@@ -284,7 +284,7 @@ function mudarAba(idAba, botaoClicado) {
 }
 
 // ============================================================================
-// 3. GESTÃO DE FUNCIONÁRIOS (TÉCNICOS VISÍVEIS + FUNCIONÁRIOS SOB DEMANDA)
+// 3. GESTÃO DE FUNCIONÁRIOS (INATIVAR / REATIVAR SEM PERDER MATRÍCULA)
 // ============================================================================
 let listaFuncionariosVisivel = false;
 
@@ -325,23 +325,32 @@ async function carregarFuncionarios() {
 function criarLinhaColaborador(func) {
     const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
     const isTecnico = func.cargo === 'TECNICO' || func.acessoSistema || isAdmin;
+    const isAtivo = func.ativo !== false;
 
-    const badgeMatricula = isAdmin ? 'bg-danger' : (isTecnico ? 'bg-primary' : 'bg-dark');
+    const badgeMatricula = isAdmin ? 'bg-danger' : (!isAtivo ? 'bg-secondary' : (isTecnico ? 'bg-primary' : 'bg-dark'));
     const badgePerfil = isAdmin
         ? `<span class="badge bg-danger">ADMIN</span>`
-        : isTecnico
-            ? `<span class="badge bg-primary">TÉCNICO</span>`
-            : `<span class="badge bg-secondary">FUNCIONÁRIO</span>`;
+        : !isAtivo
+            ? `<span class="badge bg-secondary">INATIVO</span>`
+            : isTecnico
+                ? `<span class="badge bg-primary">TÉCNICO</span>`
+                : `<span class="badge bg-success">FUNCIONÁRIO</span>`;
 
     const nomeSeguro = String(func.nome || '').replace(/'/g, "\\'");
     const botaoAcao = isAdmin
         ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
-        : `<button class="btn btn-outline-danger btn-sm fw-semibold" onclick="removerFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}')">
-               <i class="bi bi-person-x me-1"></i> Remover
-           </button>`;
+        : isAtivo
+            ? `<button class="btn btn-outline-warning text-dark btn-sm fw-semibold" onclick="alternarStatusFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}', true)">
+                   <i class="bi bi-person-slash me-1"></i> Inativar
+               </button>`
+            : `<button class="btn btn-outline-success btn-sm fw-semibold" onclick="alternarStatusFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}', false)">
+                   <i class="bi bi-person-check me-1"></i> Reativar
+               </button>`;
+
+    const classeLinha = isAtivo ? '' : 'table-secondary text-muted opacity-75';
 
     return `
-        <tr>
+        <tr class="${classeLinha}">
             <td class="ps-4"><span class="badge ${badgeMatricula} px-2 py-1">${func.matricula || 'S/N'}</span></td>
             <td><strong>${func.nome}</strong></td>
             <td>${func.funcao || '-'}</td>
@@ -387,26 +396,30 @@ function renderizarTabelaFuncionarios(lista) {
     }
 }
 
-async function removerFuncionario(id, nome, matricula) {
-    const confirmar = confirm(`Tem certeza que deseja remover "${nome}" (Matrícula ${matricula})?\n\nEssa ação removerá o cadastro e revogará o acesso ao sistema.`);
-    if (!confirmar) return;
+async function alternarStatusFuncionario(id, nome, matricula, estaAtivo) {
+    const acao = estaAtivo ? 'INATIVAR' : 'REATIVAR';
+    const aviso = estaAtivo
+        ? `Deseja INATIVAR "${nome}" (Matrícula ${matricula})?\n\nA matrícula continuará reservada, o histórico será preservado e o login será bloqueado.`
+        : `Deseja REATIVAR "${nome}" (Matrícula ${matricula})?`;
+
+    if (!confirm(aviso)) return;
 
     try {
-        const res = await fetch(`${API_URL}/funcionarios/${id}`, {
-            method: 'DELETE',
+        const res = await fetch(`${API_URL}/funcionarios/${id}/status`, {
+            method: 'PATCH',
             headers: getHeaders()
         });
 
         const dados = await res.json();
         if (res.ok) {
-            alert(dados.mensagem || 'Cadastro removido com sucesso!');
+            alert(dados.mensagem || `Cadastro ${acao.toLowerCase()}do com sucesso!`);
             carregarFuncionarios();
         } else {
-            alert(dados.erro || 'Não foi possível remover o cadastro.');
+            alert(dados.erro || `Não foi possível ${acao.toLowerCase()} o cadastro.`);
         }
     } catch (error) {
-        console.error('Erro ao remover funcionário:', error);
-        alert('Erro de conexão ao tentar remover cadastro.');
+        console.error('Erro ao alterar status do funcionário:', error);
+        alert('Erro de conexão ao tentar alterar status do cadastro.');
     }
 }
 
@@ -456,7 +469,7 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
 });
 
 // ============================================================================
-// 4. GESTÃO DE ESTOQUE DE EPIs (ALERTA INTERATIVO, C.A. ÚNICO E CAIXA ALTA)
+// 4. GESTÃO DE ESTOQUE DE EPIs (INATIVAR / REATIVAR SEM PERDER CÓDIGO)
 // ============================================================================
 let filtroStatusEpiAtual = 'TODOS';
 let detalhesEstoqueBaixoAberto = false;
@@ -504,9 +517,11 @@ async function carregarEpis() {
 }
 
 function atualizarIndicadoresEstoque(lista) {
-    const totalTipos = lista.length;
-    const totalUnidades = lista.reduce((soma, item) => soma + Number(item.quantidadeEstoque || 0), 0);
-    const itensCriticos = lista.filter(item => Number(item.quantidadeEstoque || 0) < 5);
+    // Indicadores e alertas consideram apenas EPIs ATIVOS
+    const episAtivos = lista.filter(item => item.ativo !== false);
+    const totalTipos = episAtivos.length;
+    const totalUnidades = episAtivos.reduce((soma, item) => soma + Number(item.quantidadeEstoque || 0), 0);
+    const itensCriticos = episAtivos.filter(item => Number(item.quantidadeEstoque || 0) < 5);
 
     const elTipos = document.getElementById('kpi-estoque-tipos');
     const elTotal = document.getElementById('kpi-estoque-total-un');
@@ -558,35 +573,43 @@ function renderizarTabelaEpis(lista) {
     }
 
     lista.forEach(epi => {
+        const isAtivo = epi.ativo !== false;
         const validadeFormatada = epi.validade
             ? new Date(epi.validade).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
             : 'N/A';
 
         const qtd = Number(epi.quantidadeEstoque || 0);
-        const badgeSaldo = qtd < 5
-            ? `<span class="badge bg-danger px-2 py-1 fw-bold"><i class="bi bi-exclamation-triangle me-1"></i>${qtd} UN.</span>`
-            : `<span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1 fw-bold">${qtd} UN.</span>`;
+        const badgeSaldo = !isAtivo
+            ? `<span class="badge bg-secondary px-2 py-1 fw-bold">INATIVO (${qtd} UN.)</span>`
+            : qtd < 5
+                ? `<span class="badge bg-danger px-2 py-1 fw-bold"><i class="bi bi-exclamation-triangle me-1"></i>${qtd} UN.</span>`
+                : `<span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1 fw-bold">${qtd} UN.</span>`;
 
         const codFormatado = String(epi.codigo || '-----').toUpperCase();
         const nomeFormatado = String(epi.nome || '').toUpperCase();
         const caFormatado = String(epi.ca || '-----').toUpperCase();
         const nomeSeguro = nomeFormatado.replace(/'/g, "\\'");
+        const classeLinha = isAtivo ? '' : 'table-secondary text-muted opacity-75';
+
+        const btnStatus = isAtivo
+            ? `<button type="button" class="btn btn-outline-warning text-dark fw-bold" onclick="alternarStatusEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}', true)" title="Inativar item">
+                   <i class="bi bi-slash-circle"></i> INATIVAR
+               </button>`
+            : `<button type="button" class="btn btn-outline-success fw-bold" onclick="alternarStatusEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}', false)" title="Reativar item">
+                   <i class="bi bi-check-circle"></i> REATIVAR
+               </button>`;
 
         tbody.innerHTML += `
-            <tr>
-                <td class="ps-3"><span class="badge bg-dark fw-bold">${codFormatado}</span></td>
+            <tr class="${classeLinha}">
+                <td class="ps-3"><span class="badge ${isAtivo ? 'bg-dark' : 'bg-secondary'} fw-bold">${codFormatado}</span></td>
                 <td><strong>${nomeFormatado}</strong></td>
                 <td><span class="badge bg-light text-dark border fw-bold">${caFormatado}</span></td>
                 <td class="small fw-bold">${validadeFormatada}</td>
                 <td class="text-center">${badgeSaldo}</td>
                 <td class="text-center pe-3">
                     <div class="btn-group btn-group-sm" role="group">
-                        <button type="button" class="btn btn-outline-success fw-bold" onclick="reporEstoque('${epi._id}', '${nomeSeguro}')" title="Adicionar unidades">
-                            <i class="bi bi-plus-lg"></i> REPOR
-                        </button>
-                        <button type="button" class="btn btn-outline-danger fw-bold" onclick="removerEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}')" title="Excluir item">
-                            <i class="bi bi-trash"></i> EXCLUIR
-                        </button>
+                        ${isAtivo ? `<button type="button" class="btn btn-outline-success fw-bold" onclick="reporEstoque('${epi._id}', '${nomeSeguro}')" title="Adicionar unidades"><i class="bi bi-plus-lg"></i> REPOR</button>` : ''}
+                        ${btnStatus}
                     </div>
                 </td>
             </tr>
@@ -602,7 +625,7 @@ function filtrarTabelaEpis() {
             String(e.ca || '').toLowerCase().includes(termo);
 
         const bateStatus = filtroStatusEpiAtual === 'BAIXO'
-            ? Number(e.quantidadeEstoque || 0) < 5
+            ? (e.ativo !== false && Number(e.quantidadeEstoque || 0) < 5)
             : true;
 
         return bateTexto && bateStatus;
@@ -652,31 +675,34 @@ async function reporEstoque(epiId, nomeEpi) {
     }
 }
 
-async function removerEpi(epiId, nomeEpi, codigo) {
-    const confirmar = confirm(`TEM CERTEZA QUE DESEJA EXCLUIR O ITEM "${nomeEpi}" (CÓD: ${codigo})?`);
-    if (!confirmar) return;
+async function alternarStatusEpi(epiId, nomeEpi, codigo, estaAtivo) {
+    const aviso = estaAtivo
+        ? `DESEJA INATIVAR O ITEM "${nomeEpi}" (CÓD: ${codigo})?\n\nO código sequencial e o histórico dos relatórios serão preservados.`
+        : `DESEJA REATIVAR O ITEM "${nomeEpi}" (CÓD: ${codigo})?`;
+
+    if (!confirm(aviso)) return;
 
     try {
-        const res = await fetch(`${API_URL}/epis/${epiId}`, {
-            method: 'DELETE',
+        const res = await fetch(`${API_URL}/epis/${epiId}/status`, {
+            method: 'PATCH',
             headers: getHeaders()
         });
 
         const dados = await res.json();
         if (res.ok) {
-            alert(dados.mensagem || 'EPI REMOVIDO COM SUCESSO!');
+            alert(dados.mensagem || 'STATUS DO EPI ATUALIZADO!');
             carregarEpis();
         } else {
-            alert(dados.erro || 'NÃO FOI POSSÍVEL EXCLUIR O EPI.');
+            alert(dados.erro || 'NÃO FOI POSSÍVEL ALTERAR O STATUS DO EPI.');
         }
     } catch (error) {
-        console.error('Erro ao excluir EPI:', error);
-        alert('ERRO DE CONEXÃO AO TENTAR EXCLUIR O EPI.');
+        console.error('Erro ao alterar status do EPI:', error);
+        alert('ERRO DE CONEXÃO AO TENTAR ALTERAR O STATUS DO EPI.');
     }
 }
 
 // ============================================================================
-// 5. AUTOCOMPLETE COM BARRA DE ROLAGEM E MOVIMENTAÇÃO (ENTREGA / DEVOLUÇÃO)
+// 5. AUTOCOMPLETE (SOMENTE ATIVOS) E MOVIMENTAÇÃO (ENTREGA / DEVOLUÇÃO)
 // ============================================================================
 function fecharTodasSugestoes() {
     document.querySelectorAll('.autocomplete-list').forEach(ul => ul.classList.add('oculto'));
@@ -688,14 +714,16 @@ function renderizarSugestoesFunc(termo = '') {
 
     const busca = termo.trim().toLowerCase();
     const filtrados = listaFuncionariosCache.filter(f =>
-        (f.matricula && f.matricula.toLowerCase().includes(busca)) ||
-        f.nome.toLowerCase().includes(busca) ||
-        (f.setor && f.setor.toLowerCase().includes(busca))
+        f.ativo !== false && (
+            (f.matricula && f.matricula.toLowerCase().includes(busca)) ||
+            f.nome.toLowerCase().includes(busca) ||
+            (f.setor && f.setor.toLowerCase().includes(busca))
+        )
     );
 
     ul.innerHTML = '';
     if (filtrados.length === 0) {
-        ul.innerHTML = '<li class="sem-resultado">NENHUM FUNCIONÁRIO ENCONTRADO</li>';
+        ul.innerHTML = '<li class="sem-resultado">NENHUM FUNCIONÁRIO ATIVO ENCONTRADO</li>';
     } else {
         filtrados.forEach(func => {
             const mat = String(func.matricula || 'S/N').toUpperCase();
@@ -723,6 +751,7 @@ function renderizarSugestoesEpi(termo = '', tipoCampo = 'principal') {
     const isApenasNumero = /^\d+$/.test(busca);
 
     const filtrados = listaEpisCache.filter(e => {
+        if (e.ativo === false) return false;
         if (!busca) return true;
 
         const codLimpo = String(parseInt(String(e.codigo || '0'), 10));
@@ -737,7 +766,7 @@ function renderizarSugestoesEpi(termo = '', tipoCampo = 'principal') {
 
     ul.innerHTML = '';
     if (filtrados.length === 0) {
-        ul.innerHTML = '<li class="sem-resultado">NENHUM EPI ENCONTRADO</li>';
+        ul.innerHTML = '<li class="sem-resultado">NENHUM EPI ATIVO ENCONTRADO</li>';
     } else {
         filtrados.forEach(epi => {
             const cod = String(parseInt(String(epi.codigo || '0'), 10));
@@ -787,10 +816,10 @@ function resolverSelecaoFuncionario(textoDigitado) {
     if (!termo) return;
 
     let encontrado = listaFuncionariosCache.find(f =>
-        f.matricula && (f.matricula.toLowerCase() === termo || termo.startsWith(f.matricula.toLowerCase() + ' -'))
+        f.ativo !== false && f.matricula && (f.matricula.toLowerCase() === termo || termo.startsWith(f.matricula.toLowerCase() + ' -'))
     );
     if (!encontrado) {
-        encontrado = listaFuncionariosCache.find(f => f.nome.toLowerCase().includes(termo));
+        encontrado = listaFuncionariosCache.find(f => f.ativo !== false && f.nome.toLowerCase().includes(termo));
     }
 
     if (encontrado) {
@@ -807,12 +836,13 @@ function resolverSelecaoEpi(textoDigitado, tipoCampo) {
     if (!termo) return;
 
     let encontrado = listaEpisCache.find(e => {
+        if (e.ativo === false) return false;
         const codLimpo = String(parseInt(String(e.codigo || '0'), 10));
         return codLimpo === termo || termo.startsWith(codLimpo + ' -') || String(e.codigo || '').toLowerCase() === termo;
     });
 
     if (!encontrado) {
-        encontrado = listaEpisCache.find(e => String(e.nome || '').toLowerCase().includes(termo));
+        encontrado = listaEpisCache.find(e => e.ativo !== false && String(e.nome || '').toLowerCase().includes(termo));
     }
 
     if (encontrado) {
@@ -917,10 +947,10 @@ document.getElementById('form-movimentacao').addEventListener('submit', async (e
     const epiId = document.getElementById('mov-epi').value;
     const epiDevolucaoId = document.getElementById('mov-epi-devolucao').value;
 
-    if (!funcionarioId) return alert('Selecione um funcionário válido da lista!');
-    if (!epiId) return alert('Selecione um EPI válido da lista!');
+    if (!funcionarioId) return alert('Selecione um funcionário ativo válido da lista!');
+    if (!epiId) return alert('Selecione um EPI ativo válido da lista!');
     if (tipo === 'DEVOLUCAO_ENTREGA' && !epiDevolucaoId) {
-        return alert('Selecione um EPI válido para devolução!');
+        return alert('Selecione um EPI ativo válido para devolução!');
     }
 
     const motivoSelect = document.getElementById('mov-motivo-select').value;
@@ -1034,10 +1064,10 @@ async function carregarRelatorio() {
                 : `<span class="badge bg-success px-2 py-1"><i class="bi bi-arrow-down-left-circle me-1"></i>DEVOLUÇÃO</span>`;
 
             const matricula = String(item.funcionarioId?.matricula || '-').toUpperCase();
-            const nomeFunc = String(item.funcionarioId?.nome || 'REMOVIDO').toUpperCase();
+            const nomeFunc = String(item.funcionarioId?.nome || 'INATIVO').toUpperCase();
             const setorFunc = String(item.funcionarioId?.setor || '-').toUpperCase();
             const codEpi = item.epiId?.codigo ? `[${String(item.epiId.codigo).toUpperCase()}] ` : '';
-            const nomeEpi = String(item.epiId?.nome || 'EPI REMOVIDO').toUpperCase();
+            const nomeEpi = String(item.epiId?.nome || 'EPI INATIVO').toUpperCase();
             const caEpi = String(item.epiId?.ca || '-').toUpperCase();
             const obs = String(item.observacao || '-').toUpperCase();
             const tecnico = String(item.tecnicoId?.nome || '-').toUpperCase();
@@ -1078,11 +1108,11 @@ function exportarRelatorioExcel() {
             'DATA': dt.toLocaleDateString('pt-BR'),
             'HORA': dt.toLocaleTimeString('pt-BR'),
             'MATRÍCULA': String(item.funcionarioId?.matricula || '-').toUpperCase(),
-            'FUNCIONÁRIO': String(item.funcionarioId?.nome || 'REMOVIDO').toUpperCase(),
+            'FUNCIONÁRIO': String(item.funcionarioId?.nome || 'INATIVO').toUpperCase(),
             'SETOR': String(item.funcionarioId?.setor || '-').toUpperCase(),
             'OPERAÇÃO': String(item.tipo || '-').toUpperCase(),
             'CÓDIGO EPI': String(item.epiId?.codigo || '-').toUpperCase(),
-            'EQUIPAMENTO (EPI)': String(item.epiId?.nome || 'EPI REMOVIDO').toUpperCase(),
+            'EQUIPAMENTO (EPI)': String(item.epiId?.nome || 'EPI INATIVO').toUpperCase(),
             'C.A.': String(item.epiId?.ca || '-').toUpperCase(),
             'QUANTIDADE': item.quantidade,
             'OBSERVAÇÃO / MOTIVO': String(item.observacao || '-').toUpperCase(),
@@ -1127,6 +1157,7 @@ function renderizarTabelaPerfilAcesso() {
     filtrados.forEach(func => {
         const isAdmin = func.matricula === '0' || String(func.matricula || '').toUpperCase() === 'ADMIN';
         const temAcesso = isAdmin ? true : Boolean(func.acessoSistema || func.cargo === 'TECNICO');
+        const isAtivo = func.ativo !== false;
         const p = func.permissoes || {};
 
         if (isAdmin) {
@@ -1146,56 +1177,56 @@ function renderizarTabelaPerfilAcesso() {
             return;
         }
 
-        const desab = temAcesso ? '' : 'disabled';
+        const desab = (temAcesso && isAtivo) ? '' : 'disabled';
 
         tbody.innerHTML += `
-            <tr id="linha-acesso-${func._id}">
-                <td class="ps-3"><span class="badge bg-dark">${func.matricula || 'S/N'}</span></td>
-                <td><strong>${func.nome}</strong></td>
+            <tr id="linha-acesso-${func._id}" class="${isAtivo ? '' : 'table-secondary opacity-75'}">
+                <td class="ps-3"><span class="badge ${isAtivo ? 'bg-dark' : 'bg-secondary'}">${func.matricula || 'S/N'}</span></td>
+                <td><strong>${func.nome}</strong> ${isAtivo ? '' : '<span class="badge bg-secondary ms-1">INATIVO</span>'}</td>
                 <td><span class="badge bg-light text-dark border">${func.setor || '-'}</span></td>
 
                 <td class="text-center">
                     <div class="form-check form-switch switch-acesso justify-content-center">
-                        <input class="form-check-input" type="checkbox" id="sw-sys-${func._id}" ${temAcesso ? 'checked' : ''}
+                        <input class="form-check-input" type="checkbox" id="sw-sys-${func._id}" ${temAcesso && isAtivo ? 'checked' : ''} ${isAtivo ? '' : 'disabled'}
                                onchange="alternarSwitchAcessoSistema('${func._id}')">
-                        <span id="lbl-sys-${func._id}" class="label-status ${temAcesso ? 'text-success' : 'text-danger'}">${temAcesso ? 'SIM' : 'NÃO'}</span>
+                        <span id="lbl-sys-${func._id}" class="label-status ${temAcesso && isAtivo ? 'text-success' : 'text-danger'}">${temAcesso && isAtivo ? 'SIM' : 'NÃO'}</span>
                     </div>
                 </td>
 
                 <td class="text-center">
                     <div class="form-check form-switch switch-acesso justify-content-center">
-                        <input class="form-check-input" type="checkbox" id="sw-mov-${func._id}" ${p.movimentacao ? 'checked' : ''} ${desab}
+                        <input class="form-check-input" type="checkbox" id="sw-mov-${func._id}" ${p.movimentacao && isAtivo ? 'checked' : ''} ${desab}
                                onchange="atualizarLabelSwitch('lbl-mov-${func._id}', this.checked)">
-                        <span id="lbl-mov-${func._id}" class="label-status ${p.movimentacao ? 'text-success' : 'text-muted'}">${p.movimentacao ? 'SIM' : 'NÃO'}</span>
+                        <span id="lbl-mov-${func._id}" class="label-status ${p.movimentacao && isAtivo ? 'text-success' : 'text-muted'}">${p.movimentacao && isAtivo ? 'SIM' : 'NÃO'}</span>
                     </div>
                 </td>
 
                 <td class="text-center">
                     <div class="form-check form-switch switch-acesso justify-content-center">
-                        <input class="form-check-input" type="checkbox" id="sw-est-${func._id}" ${p.estoque ? 'checked' : ''} ${desab}
+                        <input class="form-check-input" type="checkbox" id="sw-est-${func._id}" ${p.estoque && isAtivo ? 'checked' : ''} ${desab}
                                onchange="atualizarLabelSwitch('lbl-est-${func._id}', this.checked)">
-                        <span id="lbl-est-${func._id}" class="label-status ${p.estoque ? 'text-success' : 'text-muted'}">${p.estoque ? 'SIM' : 'NÃO'}</span>
+                        <span id="lbl-est-${func._id}" class="label-status ${p.estoque && isAtivo ? 'text-success' : 'text-muted'}">${p.estoque && isAtivo ? 'SIM' : 'NÃO'}</span>
                     </div>
                 </td>
 
                 <td class="text-center">
                     <div class="form-check form-switch switch-acesso justify-content-center">
-                        <input class="form-check-input" type="checkbox" id="sw-fun-${func._id}" ${p.funcionarios ? 'checked' : ''} ${desab}
+                        <input class="form-check-input" type="checkbox" id="sw-fun-${func._id}" ${p.funcionarios && isAtivo ? 'checked' : ''} ${desab}
                                onchange="atualizarLabelSwitch('lbl-fun-${func._id}', this.checked)">
-                        <span id="lbl-fun-${func._id}" class="label-status ${p.funcionarios ? 'text-success' : 'text-muted'}">${p.funcionarios ? 'SIM' : 'NÃO'}</span>
+                        <span id="lbl-fun-${func._id}" class="label-status ${p.funcionarios && isAtivo ? 'text-success' : 'text-muted'}">${p.funcionarios && isAtivo ? 'SIM' : 'NÃO'}</span>
                     </div>
                 </td>
 
                 <td class="text-center">
                     <div class="form-check form-switch switch-acesso justify-content-center">
-                        <input class="form-check-input" type="checkbox" id="sw-rel-${func._id}" ${p.relatorio ? 'checked' : ''} ${desab}
+                        <input class="form-check-input" type="checkbox" id="sw-rel-${func._id}" ${p.relatorio && isAtivo ? 'checked' : ''} ${desab}
                                onchange="atualizarLabelSwitch('lbl-rel-${func._id}', this.checked)">
-                        <span id="lbl-rel-${func._id}" class="label-status ${p.relatorio ? 'text-success' : 'text-muted'}">${p.relatorio ? 'SIM' : 'NÃO'}</span>
+                        <span id="lbl-rel-${func._id}" class="label-status ${p.relatorio && isAtivo ? 'text-success' : 'text-muted'}">${p.relatorio && isAtivo ? 'SIM' : 'NÃO'}</span>
                     </div>
                 </td>
 
                 <td class="text-center pe-3">
-                    <button class="btn btn-camel btn-sm fw-bold px-3" onclick="salvarPermissoesColaborador('${func._id}')">
+                    <button class="btn btn-camel btn-sm fw-bold px-3" ${isAtivo ? '' : 'disabled'} onclick="salvarPermissoesColaborador('${func._id}')">
                         <i class="bi bi-save me-1"></i> SALVAR
                     </button>
                 </td>
@@ -1262,6 +1293,7 @@ async function salvarPermissoesColaborador(funcId) {
     }
 }
 
+// ============================================================================
 // 8. LIMPEZA DE HISTÓRICO DE MOVIMENTAÇÕES (EXCLUSIVO ADMIN)
 // ============================================================================
 let modalLimparInstance = null;
