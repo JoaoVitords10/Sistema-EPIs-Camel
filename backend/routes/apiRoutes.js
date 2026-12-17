@@ -508,21 +508,24 @@ router.patch('/funcionarios/:id/status', verificarToken, async (req, res) => {
 });
 
 // Rota para remover funcionário ou revogar acesso (com proteção para matrícula 0 / ADMIN)
-router.delete('/funcionarios/:id', verificarToken, async (req, res) => {
+// EXCLUIR FUNCIONÁRIO DEFINITIVAMENTE (EXCLUSIVO ADMIN)
+router.delete('/funcionarios/:id', verificarToken, verificarAdmin, async (req, res) => {
     try {
-        const usuario = await Usuario.findById(req.params.id);
-        if (!usuario) {
+        const func = await Usuario.findById(req.params.id);
+        if (!func) {
             return res.status(404).json({ erro: 'Funcionário não encontrado.' });
         }
 
-        if (checarSeAdmin(usuario)) {
-            return res.status(403).json({ erro: 'A matrícula 0 (ADMIN) não pode ser removida!' });
+        // Protege o cadastro do ADMIN contra exclusão
+        if (func.matricula === '0' || String(func.matricula || '').toUpperCase() === 'ADMIN') {
+            return res.status(403).json({ erro: 'O usuário ADMIN não pode ser excluído.' });
         }
 
         await Usuario.findByIdAndDelete(req.params.id);
-        res.json({ mensagem: `Funcionário "${usuario.nome}" (Matrícula ${usuario.matricula || 'S/N'}) removido com sucesso!` });
+        res.json({ mensagem: `Cadastro de "${func.nome}" excluído definitivamente!` });
     } catch (error) {
-        res.status(500).json({ erro: 'Erro ao remover funcionário: ' + error.message });
+        console.error('Erro ao excluir funcionário:', error);
+        res.status(500).json({ erro: 'Erro interno ao tentar excluir o funcionário.' });
     }
 });
 
@@ -632,7 +635,7 @@ router.patch('/epis/:id/status', verificarToken, async (req, res) => {
     }
 });
 
-router.delete('/epis/:id', verificarToken, async (req, res) => {
+router.delete('/epis/:id', verificarToken, verificarAdmin, async (req, res) => {
     try {
         const epiRemovido = await EPI.findByIdAndDelete(req.params.id);
         if (!epiRemovido) {

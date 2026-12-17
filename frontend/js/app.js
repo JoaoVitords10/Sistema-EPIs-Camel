@@ -335,6 +335,7 @@ async function carregarFuncionarios() {
 }
 
 function criarLinhaColaborador(func) {
+    const isAdminLogado = localStorage.getItem('tecnico_is_admin') === 'true';
     const isAdmin = func.matricula === '0' || (func.matricula && func.matricula.toUpperCase() === 'ADMIN');
     const isTecnico = func.cargo === 'TECNICO' || func.acessoSistema || isAdmin;
     const isAtivo = func.ativo !== false;
@@ -349,15 +350,32 @@ function criarLinhaColaborador(func) {
                 : `<span class="badge bg-success">FUNCIONÁRIO</span>`;
 
     const nomeSeguro = String(func.nome || '').replace(/'/g, "\\'");
-    const botaoAcao = isAdmin
-        ? `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`
-        : isAtivo
-            ? `<button class="btn btn-outline-warning text-dark btn-sm fw-semibold" onclick="alternarStatusFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}', true)">
+    let botaoAcao = '';
+
+    if (isAdmin) {
+        botaoAcao = `<span class="badge bg-light text-muted border"><i class="bi bi-shield-lock"></i> Protegido</span>`;
+    } else {
+        const btnStatus = isAtivo
+            ? `<button class="btn btn-outline-warning text-dark btn-sm fw-semibold text-nowrap" onclick="alternarStatusFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}', true)" title="Inativar cadastro">
                    <i class="bi bi-person-slash me-1"></i> Inativar
                </button>`
-            : `<button class="btn btn-outline-success btn-sm fw-semibold" onclick="alternarStatusFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}', false)">
+            : `<button class="btn btn-outline-success btn-sm fw-semibold text-nowrap" onclick="alternarStatusFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}', false)" title="Reativar cadastro">
                    <i class="bi bi-person-check me-1"></i> Reativar
                </button>`;
+
+        const btnExcluir = isAdminLogado
+            ? `<button class="btn btn-outline-danger btn-sm fw-semibold text-nowrap" onclick="removerFuncionario('${func._id}', '${nomeSeguro}', '${func.matricula}')" title="Excluir definitivamente">
+                   <i class="bi bi-trash me-1"></i> Excluir
+               </button>`
+            : '';
+
+        botaoAcao = `
+            <div class="btn-group btn-group-sm" role="group">
+                ${btnStatus}
+                ${btnExcluir}
+            </div>
+        `;
+    }
 
     const classeLinha = isAtivo ? '' : 'table-secondary text-muted opacity-75';
 
@@ -435,6 +453,31 @@ async function alternarStatusFuncionario(id, nome, matricula, estaAtivo) {
     }
 }
 
+async function removerFuncionario(id, nome, matricula) {
+    const confirmar = confirm(
+        `ATENÇÃO!\n\nTem certeza que deseja EXCLUIR DEFINITIVAMENTE "${nome}" (Matrícula ${matricula})?\n\nEssa ação não pode ser desfeita.`
+    );
+    if (!confirmar) return;
+
+    try {
+        const res = await fetch(`${API_URL}/funcionarios/${id}`, {
+            method: 'DELETE',
+            headers: getHeaders()
+        });
+
+        const dados = await res.json();
+        if (res.ok) {
+            alert(dados.mensagem || 'Funcionário excluído com sucesso!');
+            carregarFuncionarios();
+        } else {
+            alert(dados.erro || 'Não foi possível excluir o funcionário.');
+        }
+    } catch (error) {
+        console.error('Erro ao excluir funcionário:', error);
+        alert('Erro de conexão ao tentar excluir o funcionário.');
+    }
+}
+
 function filtrarTabelaFuncionarios() {
     const termo = document.getElementById('filtro-tabela-func').value.trim().toLowerCase();
     const filtrados = listaFuncionariosCache.filter(f =>
@@ -481,7 +524,7 @@ document.getElementById('form-funcionario').addEventListener('submit', async (e)
 });
 
 // ============================================================================
-// 4. GESTÃO DE ESTOQUE DE EPIs (INATIVAR / REATIVAR SEM PERDER CÓDIGO)
+// 4. GESTÃO DE ESTOQUE DE EPIs (REPOR, INATIVAR/REATIVAR E EXCLUIR)
 // ============================================================================
 let filtroStatusEpiAtual = 'TODOS';
 let detalhesEstoqueBaixoAberto = false;
@@ -584,6 +627,8 @@ function renderizarTabelaEpis(lista) {
         return;
     }
 
+    const isAdmin = localStorage.getItem('tecnico_is_admin') === 'true';
+
     lista.forEach(epi => {
         const isAtivo = epi.ativo !== false;
         const validadeFormatada = epi.validade
@@ -603,13 +648,25 @@ function renderizarTabelaEpis(lista) {
         const nomeSeguro = nomeFormatado.replace(/'/g, "\\'");
         const classeLinha = isAtivo ? '' : 'table-secondary text-muted opacity-75';
 
+        const btnRepor = isAtivo
+            ? `<button type="button" class="btn btn-outline-success fw-bold text-nowrap" onclick="reporEstoque('${epi._id}', '${nomeSeguro}')" title="Adicionar unidades">
+                   <i class="bi bi-plus-lg"></i> REPOR
+               </button>`
+            : '';
+
         const btnStatus = isAtivo
-            ? `<button type="button" class="btn btn-outline-warning text-dark fw-bold" onclick="alternarStatusEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}', true)" title="Inativar item">
+            ? `<button type="button" class="btn btn-outline-warning text-dark fw-bold text-nowrap" onclick="alternarStatusEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}', true)" title="Inativar item">
                    <i class="bi bi-slash-circle"></i> INATIVAR
                </button>`
-            : `<button type="button" class="btn btn-outline-success fw-bold" onclick="alternarStatusEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}', false)" title="Reativar item">
+            : `<button type="button" class="btn btn-outline-success fw-bold text-nowrap" onclick="alternarStatusEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}', false)" title="Reativar item">
                    <i class="bi bi-check-circle"></i> REATIVAR
                </button>`;
+
+        const btnExcluir = isAdmin
+            ? `<button type="button" class="btn btn-outline-danger fw-bold text-nowrap" onclick="removerEpi('${epi._id}', '${nomeSeguro}', '${codFormatado}')" title="Excluir definitivamente">
+                   <i class="bi bi-trash"></i> EXCLUIR
+               </button>`
+            : '';
 
         tbody.innerHTML += `
             <tr class="${classeLinha}">
@@ -620,8 +677,9 @@ function renderizarTabelaEpis(lista) {
                 <td class="text-center">${badgeSaldo}</td>
                 <td class="text-center pe-3">
                     <div class="btn-group btn-group-sm" role="group">
-                        ${isAtivo ? `<button type="button" class="btn btn-outline-success fw-bold" onclick="reporEstoque('${epi._id}', '${nomeSeguro}')" title="Adicionar unidades"><i class="bi bi-plus-lg"></i> REPOR</button>` : ''}
+                        ${btnRepor}
                         ${btnStatus}
+                        ${btnExcluir}
                     </div>
                 </td>
             </tr>
@@ -710,6 +768,29 @@ async function alternarStatusEpi(epiId, nomeEpi, codigo, estaAtivo) {
     } catch (error) {
         console.error('Erro ao alterar status do EPI:', error);
         alert('ERRO DE CONEXÃO AO TENTAR ALTERAR O STATUS DO EPI.');
+    }
+}
+
+async function removerEpi(epiId, nomeEpi, codigo) {
+    const confirmar = confirm(`ATENÇÃO!\n\nTem certeza que deseja EXCLUIR DEFINITIVAMENTE o item "${nomeEpi}" (CÓD: ${codigo})?\n\nEssa ação não pode ser desfeita.`);
+    if (!confirmar) return;
+
+    try {
+        const res = await fetch(`${API_URL}/epis/${epiId}`, {
+            method: 'DELETE',
+            headers: getHeaders()
+        });
+
+        const dados = await res.json();
+        if (res.ok) {
+            alert(dados.mensagem || 'EPI REMOVIDO COM SUCESSO!');
+            carregarEpis();
+        } else {
+            alert(dados.erro || 'NÃO FOI POSSÍVEL EXCLUIR O EPI.');
+        }
+    } catch (error) {
+        console.error('Erro ao excluir EPI:', error);
+        alert('ERRO DE CONEXÃO AO TENTAR EXCLUIR O EPI.');
     }
 }
 
@@ -1369,6 +1450,7 @@ async function executarLimpezaHistorico(modo) {
     }
 }
 
+// ============================================================================
 // 9. EDITAR MEU PERFIL (EXCLUSIVO ADMIN - SEM DESLOGAR)
 // ============================================================================
 function abrirAbaMeuPerfil() {
