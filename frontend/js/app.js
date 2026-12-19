@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:3000/api';
+const API_URL = 'https://sistema-epis-camel.onrender.com';
 
 // Cache local para filtragem instantânea sem consultar o banco a cada tecla
 let listaFuncionariosCache = [];
